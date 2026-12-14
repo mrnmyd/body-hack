@@ -28,3 +28,8 @@ export function addDays(iso: ISODate, n: number): ISODate {
   const [y, m, d] = iso.split('-').map(Number)
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10)
 }
+
+/** '2026-12-20' → '20 Dec' (or '20 Dec 2026' with `year`). */
+export function shortDate(iso: ISODate, year = false): string {
+  return new Date(`${iso}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}) })
+}

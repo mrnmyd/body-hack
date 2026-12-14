@@ -21,7 +21,14 @@ export function planDays(today: ISODate, start: ISODate = PROFILE.startDate): IS
   return Array.from({ length: Math.max(0, n + 1) }, (_, i) => addDays(start, i))
 }
 
-export type Streak = { current: number; best: number; shields: number; shieldUsedOn: ISODate[] }
+export type Streak = {
+  current: number
+  best: number
+  shields: number
+  shieldUsedOn: ISODate[]
+  /** The streak at the end of each day counted (an unfinished today is left out). */
+  history: { date: ISODate; current: number }[]
+}
 
 const SHIELD_EVERY = 7
 const MAX_SHIELDS = 2
@@ -36,6 +43,7 @@ export function streakFor(days: DayData[], today: ISODate): Streak {
   let run = 0
   let shields = 0
   const shieldUsedOn: ISODate[] = []
+  const history: Streak['history'] = []
   for (const day of days) {
     const kept = isDayKept(questsFor(day))
     if (day.date === today && !kept) break
@@ -52,8 +60,9 @@ export function streakFor(days: DayData[], today: ISODate): Streak {
       run = 0
     }
     best = Math.max(best, current)
+    history.push({ date: day.date, current })
   }
-  return { current, best, shields, shieldUsedOn }
+  return { current, best, shields, shieldUsedOn, history }
 }
 
 export function totalXp(days: DayData[]): number {
