@@ -32,7 +32,9 @@ const DELOAD_RULES = 'Half the sets, RPE 6 max, cardio as normal. Same weights, 
 function phaseBanner(phase: Phase): string | null {
   switch (phase.kind) {
     case 'ramp-up-1':
-      return 'Ramp-up week 1: 2 sets each, max RPE 7. Find your working weights; nothing here is a test.'
+      return phase.setsOverride
+        ? 'Ramp-up week 1: 2 sets each, max RPE 7. Find your working weights; nothing here is a test.'
+        : 'Ramp-up week 1: full sets, max RPE 7. Find your working weights; nothing here is a test.'
     case 'ramp-up-2':
       return 'Ramp-up week 2: full sets, max RPE 8.'
     case 'deload':

@@ -115,7 +115,7 @@ Hard sets: 18
 
 ## Ramp-up (you're coming from 3 days/week)
 
-- Week 1 (14–20 Dec): 2 sets per exercise, max RPE 7, cardio 10 min. Find working weights.
+- Week 1 (14–20 Dec): full sets (changed after day 1, which was done at 2 sets per exercise), max RPE 7, cardio 10 min. Find working weights.
 - Week 2 (21–27 Dec): full sets, max RPE 8, cardio 15 min
 - Week 3 onward: full plan as written, cardio 15–20 min
 

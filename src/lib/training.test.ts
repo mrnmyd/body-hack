@@ -37,10 +37,12 @@ describe('resolveSession', () => {
     expect(b).toMatchObject({ slotId: 'bench-press', sets: 3, repMin: 5, repMax: 8, rpe: 8, restSec: 180, key: true })
   })
 
-  it('applies ramp-up week 1: 2 sets everywhere, RPE capped at 7', () => {
+  it('applies ramp-up week 1: 2 sets everywhere on day 1 only, RPE capped at 7 all week', () => {
     const session = pushA(WEEK1)
     expect(session.every((e) => e.sets === 2)).toBe(true)
     expect(session[0].rpe).toBe(7)
+    const pullA = resolveSession('pull-a', phaseFor('2026-12-15'))
+    expect(pullA[0]).toMatchObject({ sets: 3, rpe: 7 })
   })
 
   it('caps RPE ranges', () => {
