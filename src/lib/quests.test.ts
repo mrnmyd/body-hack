@@ -63,8 +63,8 @@ describe('questsFor', () => {
   it('marks quests done from the logs', () => {
     const quests = questsFor(perfect(MON))
     expect(quests.every((q) => q.done)).toBe(true)
-    // Every quest but the Sunday check-in, plus the perfect-day bonus.
-    expect(xpForDay(quests)).toBe(Object.values(XP).reduce((a, b) => a + b, 0) - XP.checkin)
+    // Every quest but the Sunday check-in and the diet-break snack, plus the perfect-day bonus.
+    expect(xpForDay(quests)).toBe(Object.values(XP).reduce((a, b) => a + b, 0) - XP.checkin - XP.meal4)
   })
 
   it('needs 7 h of sleep and the rehab exercises themselves', () => {

@@ -10,7 +10,7 @@ import {
 } from '../data/meals.ts'
 import type { Alcohol, MealItem } from '../db/db.ts'
 import { addDays, daysBetween, weekdayMon0, type ISODate } from './dates.ts'
-import { sessionFor } from './schedule.ts'
+import { phaseFor, sessionFor } from './schedule.ts'
 
 export const ZERO: Macros = { kcal: 0, proteinG: 0, fatG: 0, carbsG: 0 }
 
@@ -41,11 +41,17 @@ export function sumMacros(list: Macros[]): Macros {
   )
 }
 
-export function templateItems(id: MealTemplateId, opts: { alcoholNight?: boolean } = {}): MealItem[] {
+export type ItemOpts = {
+  alcoholNight?: boolean
+  /** Diet break: cooked rice added to the main meal's rice. */
+  extraRiceG?: number
+}
+
+export function templateItems(id: MealTemplateId, opts: ItemOpts = {}): MealItem[] {
   const t: MealTemplate = MEAL_TEMPLATES[id]
   return t.items
     .filter((i) => !(opts.alcoholNight && t.slot === 3 && ALCOHOL_NIGHT_DROPS.includes(i.foodId)))
-    .map((i) => item(i.foodId, i.qty))
+    .map((i) => item(i.foodId, i.foodId === 'rice' && t.slot === 3 ? i.qty + (opts.extraRiceG ?? 0) : i.qty))
 }
 
 export function alcoholKcal(alcohol: Alcohol | undefined): number {
@@ -60,9 +66,11 @@ export type SlotPlan = {
   defaultTemplate: MealTemplateId
   /** The default first, then the other templates for the slot that suit the day. */
   options: MealTemplateId[]
+  /** Diet break: cooked rice added to whichever main meal is picked. */
+  extraRiceG?: number
 }
 
-export type DayPlan = { restDay: boolean; kcalTarget: number; slots: SlotPlan[] }
+export type DayPlan = { restDay: boolean; dietBreak: boolean; kcalTarget: number; slots: SlotPlan[] }
 
 function optionsFor(slot: MealSlot, restDay: boolean, first: MealTemplateId): MealTemplateId[] {
   const all = (Object.values(MEAL_TEMPLATES) as MealTemplate[])
@@ -71,16 +79,29 @@ function optionsFor(slot: MealSlot, restDay: boolean, first: MealTemplateId): Me
   return [first, ...all.filter((id) => id !== first)]
 }
 
-/** The day's meal plan: training days (Mon–Sat) and the Sunday rest-day variant. */
+/**
+ * The day's meal plan: training days (Mon–Sat), the Sunday rest-day variant, and the diet-break
+ * week (every 8 weeks with the deload): 100 g more cooked rice at the main meal plus a 4 pm snack.
+ */
 export function dayPlan(date: ISODate): DayPlan {
   const restDay = sessionFor(date) === 'rest'
+  const dietBreak = !!phaseFor(date).dietBreak
   const meal3 = MEAL3_ROTATION[weekdayMon0(date)]
   const meal2: MealTemplateId = restDay ? 'curd-cucumber' : 'eggs-banana'
+  const snack: SlotPlan = {
+    slot: 4,
+    time: '4 PM',
+    title: 'Diet-break snack',
+    defaultTemplate: 'oats-milk-banana',
+    options: optionsFor(4, restDay, 'oats-milk-banana'),
+  }
   return {
     restDay,
-    kcalTarget: restDay ? DIET_TARGETS.kcalFloor : DIET_TARGETS.kcal,
+    dietBreak,
+    kcalTarget: dietBreak ? DIET_TARGETS.dietBreakKcal : restDay ? DIET_TARGETS.kcalFloor : DIET_TARGETS.kcal,
     slots: [
       { slot: 1, time: '1 PM', title: 'Meal 1', defaultTemplate: 'oats-eggs', options: optionsFor(1, restDay, 'oats-eggs') },
+      ...(dietBreak ? [snack] : []),
       {
         slot: 2,
         time: restDay ? 'Afternoon' : '6:15 PM',
@@ -88,7 +109,14 @@ export function dayPlan(date: ISODate): DayPlan {
         defaultTemplate: meal2,
         options: optionsFor(2, restDay, meal2),
       },
-      { slot: 3, time: '9 PM', title: 'Main meal', defaultTemplate: meal3, options: optionsFor(3, restDay, meal3) },
+      {
+        slot: 3,
+        time: '9 PM',
+        title: 'Main meal',
+        defaultTemplate: meal3,
+        options: optionsFor(3, restDay, meal3),
+        extraRiceG: dietBreak ? DIET_TARGETS.dietBreakExtraRiceG : undefined,
+      },
     ],
   }
 }
@@ -117,4 +145,14 @@ export function describeItem(foodId: string, qty: number): string {
   const basis = food.basis ? ` (${food.basis})` : ''
   const unit = food.unit === 'tsp' ? 'tsp' : food.unit
   return `${Number.isInteger(qty) ? qty : qty.toFixed(1)} ${unit} ${food.name.toLowerCase()}${basis}`
+}
+
+/** The default items for a planned slot, with the day's alcohol-night and diet-break changes. */
+export function slotItems(slot: SlotPlan, templateId: MealTemplateId, opts: { alcoholNight?: boolean } = {}): MealItem[] {
+  return templateItems(templateId, { alcoholNight: opts.alcoholNight, extraRiceG: slot.extraRiceG })
+}
+
+/** Every planned slot of the day has a meal logged (3 slots, or 4 in a diet-break week). */
+export function allMealsLogged(date: ISODate, meals: { slot: MealSlot }[]): boolean {
+  return dayPlan(date).slots.every((s) => meals.some((m) => m.slot === s.slot))
 }

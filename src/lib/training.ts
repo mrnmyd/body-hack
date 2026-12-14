@@ -62,7 +62,7 @@ export function resolveSession(
       slotId: p.exerciseId,
       exercise,
       swappedFrom: swap ? slot : undefined,
-      sets: phase.setsOverride ?? rx?.sets ?? p.sets,
+      sets: phase.setsOverride ?? (phase.halfSets ? Math.ceil((rx?.sets ?? p.sets) / 2) : (rx?.sets ?? p.sets)),
       repMin: rx?.repMin ?? p.repMin,
       repMax: rx?.repMax ?? p.repMax,
       rpe: capRpe(p.rpe, phase.maxRpe),
@@ -94,8 +94,12 @@ export type Prefill = {
 /**
  * Double progression (docs/training-plan.md): when every set last time reached the top of the
  * rep range, add weight (or remove assistance) and drop back to the bottom of the range.
- * Not applied in ramp-up week 1, which is for finding working weights.
+ * Not applied in ramp-up week 1, which is for finding working weights, or in a deload.
+ * A deload keeps the weights and aims 2 reps lower: RPE 6 instead of 8 leaves 2 more in reserve.
  */
+/** RPE 6 instead of 8 at last session's weight: 2 more reps in reserve. */
+const deloadReps = (phase: Phase, reps: number) => (phase.kind === 'deload' ? Math.max(1, reps - 2) : reps)
+
 export function prefill(rx: ResolvedExercise, last: LoggedSet[], phase: Phase): Prefill {
   const { exercise, sets, repMin, repMax } = rx
   if (!last.length) {
@@ -108,7 +112,7 @@ export function prefill(rx: ResolvedExercise, last: LoggedSet[], phase: Phase): 
 
   const assist = exercise.loadType === 'assist'
   const cap = (kg: number) => (exercise.maxLoadKg === undefined ? kg : Math.min(kg, exercise.maxLoadKg))
-  const due = phase.kind !== 'ramp-up-1' && last.every((s) => s.reps >= repMax)
+  const due = phase.kind !== 'ramp-up-1' && phase.kind !== 'deload' && last.every((s) => s.reps >= repMax)
 
   let progression: Prefill['progression'] = null
   let progressedWeight: number | undefined
@@ -127,7 +131,7 @@ export function prefill(rx: ResolvedExercise, last: LoggedSet[], phase: Phase): 
   const targets = Array.from({ length: sets }, (_, i) => {
     const prev = last[i] ?? last[last.length - 1]
     if (progressedWeight !== undefined) return { setNo: i + 1, weightKg: progressedWeight, reps: repMin }
-    return { setNo: i + 1, weightKg: cap(prev.weightKg), reps: Math.min(prev.reps, repMax) }
+    return { setNo: i + 1, weightKg: cap(prev.weightKg), reps: deloadReps(phase, Math.min(prev.reps, repMax)) }
   })
   return { targets, progression, last }
 }

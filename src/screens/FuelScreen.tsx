@@ -21,9 +21,16 @@ export function FuelScreen() {
   return (
     <div className="flex flex-col gap-3.5">
       <ScreenHeader
-        eyebrow={`${dayLabel} · ${plan.restDay ? 'rest day' : 'training day'} · ${plan.kcalTarget.toLocaleString('en-US')} kcal target`}
+        eyebrow={`${dayLabel} · ${plan.dietBreak ? 'diet break' : plan.restDay ? 'rest day' : 'training day'} · ${plan.kcalTarget.toLocaleString('en-US')} kcal target`}
         title="Fuel"
       />
+
+      {plan.dietBreak && (
+        <section className="rounded-2xl border border-cyan-line bg-cyan-deep px-4 py-3 text-[13px] leading-relaxed text-ink-soft">
+          <b className="text-ink">Diet-break week: about {plan.kcalTarget.toLocaleString('en-US')} kcal.</b> 100 g more cooked rice at the main meal and a
+          4 pm snack. Same foods, more of them: this is part of the plan, and the scale going up a little is water.
+        </section>
+      )}
 
       <MacroSummary eaten={eaten} alcoholKcal={alcoholKcal(daily.alcohol)} kcalTarget={plan.kcalTarget} />
 
@@ -70,7 +77,7 @@ export function FuelScreen() {
 
       <RotationStrip todayIdx={weekdayMon0(today)} />
 
-      <ShoppingList key={weekStart(today)} weekOf={weekStart(today)} />
+      <ShoppingList key={weekStart(today)} weekOf={weekStart(today)} dietBreak={plan.dietBreak} />
 
       <section className="rounded-2xl border border-line px-3.5 py-3 text-xs leading-relaxed text-muted">
         Hungry between 1 and 6 pm? Cucumber, black tea or water. Finish meal 3 at least 1.5 h before bed. Weigh, don't

@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { daysBetween, type ISODate } from '../lib/dates.ts'
 import { weekStart } from '../lib/nutrition.ts'
+import { phaseFor } from '../lib/schedule.ts'
 import { planDays } from '../lib/progress.ts'
 import type { DayData } from '../lib/quests.ts'
 import { db, type MealLog } from './db.ts'
@@ -11,12 +12,14 @@ import { db, type MealLog } from './db.ts'
  */
 export function usePlanDays(today: ISODate): DayData[] | undefined {
   return useLiveQuery(async () => {
-    const [dailies, meals, workouts, measurements] = await Promise.all([
+    const [dailies, meals, workouts, measurements, deloads] = await Promise.all([
       db.dailyLogs.toArray(),
       db.mealLogs.toArray(),
       db.workoutLogs.toArray(),
       db.measurements.orderBy('date').toArray(),
+      db.deloads.toArray(),
     ])
+    const earlyDeloads = deloads.map((d) => d.from)
     const daily = new Map(dailies.map((d) => [d.date, d]))
     const workout = new Map(workouts.map((w) => [w.date, w]))
     const mealsByDate = new Map<ISODate, MealLog[]>()
@@ -29,6 +32,7 @@ export function usePlanDays(today: ISODate): DayData[] | undefined {
       daily: daily.get(date),
       meals: mealsByDate.get(date) ?? [],
       workout: workout.get(date),
+      phase: phaseFor(date, { earlyDeloads }),
       checkIn: measurements.findLast((m) => m.date <= date && daysBetween(weekStart(date), m.date) >= 0),
     }))
   }, [today])

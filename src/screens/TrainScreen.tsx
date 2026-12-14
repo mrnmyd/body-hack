@@ -3,7 +3,11 @@ import { ScreenHeader } from '../components/ScreenHeader.tsx'
 import { CheckButton } from '../components/CheckButton.tsx'
 import { ExerciseBlock, type ExerciseActions } from '../components/train/ExerciseBlock.tsx'
 import { CARDIO_NAME, PLAN_SESSIONS, type PlanSession } from '../data/sessions.ts'
+import { useEarlyDeloads } from '../db/useEarlyDeloads.ts'
+import { usePlanDays } from '../db/usePlanDays.ts'
 import { useWorkout } from '../db/useWorkout.ts'
+import { shortDate } from '../lib/dates.ts'
+import { liftTrends } from '../lib/stats.ts'
 import { startRest } from '../lib/restTimer.ts'
 import { phaseFor, sessionFor, SESSION_NAMES, weekNumber, WEEKLY_SPLIT, type Phase } from '../lib/schedule.ts'
 import {
@@ -23,10 +27,21 @@ import {
 import { useToday } from '../lib/useToday.ts'
 import { XP } from '../lib/quests.ts'
 
-const PHASE_BANNER: Record<Phase['kind'], string | null> = {
-  'ramp-up-1': 'Ramp-up week 1: 2 sets each, max RPE 7. Find your working weights; nothing here is a test.',
-  'ramp-up-2': 'Ramp-up week 2: full sets, max RPE 8.',
-  normal: null,
+const DELOAD_RULES = 'Half the sets, RPE 6 max, cardio as normal. Same weights, about 2 reps short of last time; no weight goes up this week.'
+
+function phaseBanner(phase: Phase): string | null {
+  switch (phase.kind) {
+    case 'ramp-up-1':
+      return 'Ramp-up week 1: 2 sets each, max RPE 7. Find your working weights; nothing here is a test.'
+    case 'ramp-up-2':
+      return 'Ramp-up week 2: full sets, max RPE 8.'
+    case 'deload':
+      return phase.dietBreak
+        ? `Deload and diet-break week. ${DELOAD_RULES} Eat the extra food on Fuel: recovery is the point.`
+        : `Deload until Sunday, started early because strength fell. ${DELOAD_RULES}`
+    case 'normal':
+      return null
+  }
 }
 
 export function TrainScreen() {
@@ -53,7 +68,10 @@ export function TrainScreen() {
 }
 
 function Workout({ date, sessionId }: { date: string; sessionId: PlanSession['id'] }) {
-  const phase = useMemo(() => phaseFor(date), [date])
+  const { deloads, start: startDeload, cancel: cancelDeload } = useEarlyDeloads()
+  const days = usePlanDays(date)
+  const earlyDeloads = useMemo(() => deloads ?? [], [deloads])
+  const phase = useMemo(() => phaseFor(date, { earlyDeloads }), [date, earlyDeloads])
   const plan = PLAN_SESSIONS[sessionId]
   const { log, history, loading, update } = useWorkout(date, sessionId)
   const [confirming, setConfirming] = useState(false)
@@ -62,9 +80,12 @@ function Workout({ date, sessionId }: { date: string; sessionId: PlanSession['id
   const exercises = useMemo(() => resolveSession(sessionId, phase, log.swaps), [sessionId, phase, log.swaps])
   const prefills = useMemo(() => {
     const map: Record<string, Prefill> = {}
-    for (const rx of exercises) map[rx.slotId] = prefill(rx, lastPerformance(history, rx.exercise.id), phase)
+    // Deload sessions are lighter on purpose: pre-fills and progression skip them.
+    const normal = history.filter((h) => phaseFor(h.date, { earlyDeloads }).kind !== 'deload')
+    for (const rx of exercises) map[rx.slotId] = prefill(rx, lastPerformance(normal, rx.exercise.id), phase)
     return map
-  }, [exercises, history, phase])
+  }, [exercises, history, phase, earlyDeloads])
+  const falling = useMemo(() => (days ? liftTrends(days).filter((l) => l.falling) : []), [days])
 
   const doneFlags = exercises.map((rx) => isExerciseDone(log, rx))
   const doneCount = doneFlags.filter(Boolean).length
@@ -115,7 +136,7 @@ function Workout({ date, sessionId }: { date: string; sessionId: PlanSession['id
     setConfirming(false)
   }
 
-  if (loading) return null
+  if (loading || deloads === undefined) return null
 
   return (
     <div className="flex flex-col gap-3.5">
@@ -138,10 +159,26 @@ function Workout({ date, sessionId }: { date: string; sessionId: PlanSession['id
         <StagePill done={log.cardioMin !== undefined} label={`Cardio ${log.cardioMin ?? cardioMin} min`} />
       </div>
 
-      {PHASE_BANNER[phase.kind] && (
-        <div className="rounded-2xl border border-cyan-line bg-cyan-deep px-3.5 py-2.5 text-xs leading-relaxed text-[#bfeaf7]">
-          {PHASE_BANNER[phase.kind]}
+      {phaseBanner(phase) && (
+        <div className="flex flex-col gap-1.5 rounded-2xl border border-cyan-line bg-cyan-deep px-3.5 py-2.5 text-xs leading-relaxed text-[#bfeaf7]">
+          {phaseBanner(phase)}
+          {phase.earlyFrom && (
+            <button type="button" onClick={() => void cancelDeload(phase.earlyFrom!)} className="self-start font-semibold text-cyan">
+              Started {shortDate(phase.earlyFrom)} by mistake? Cancel the deload
+            </button>
+          )}
         </div>
+      )}
+
+      {phase.kind === 'normal' && falling.length > 0 && (
+        <section className="flex flex-col gap-2 rounded-2xl border border-amber-line bg-amber-deep p-3.5 text-[13px]" aria-label="Deload suggestion">
+          <span className="text-ink">
+            <b>{falling.map((l) => l.name).join(', ')}</b> fell two sessions in a row. The plan's answer is a deload until Sunday: half sets, RPE 6 max.
+          </span>
+          <button type="button" onClick={() => void startDeload(date)} className="min-h-11 rounded-xl bg-amber font-bold text-ground">
+            Deload this week
+          </button>
+        </section>
       )}
 
       {log.completed && (

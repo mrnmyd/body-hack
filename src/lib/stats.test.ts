@@ -12,11 +12,11 @@ import {
   intakeKcal,
   learnedMaintenance,
   liftTrends,
-  nextDeload,
   totals,
   weeklyChanges,
   weighInsOf,
 } from './stats.ts'
+import { nextDeload } from './schedule.ts'
 import { emptyWorkoutLog } from './training.ts'
 
 const MON = '2026-12-14'

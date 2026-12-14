@@ -29,11 +29,11 @@ export function MealCard({ plan, log, alcoholNight, onSave, onUpdate, onRemove, 
   const logged = !!log
   const shownTemplateId = (log?.templateId as MealTemplateId | undefined) ?? templateId
   const template = MEAL_TEMPLATES[shownTemplateId]
-  const items = log?.items ?? draft ?? templateItems(templateId, { alcoholNight })
+  const items = log?.items ?? draft ?? templateItems(templateId, { alcoholNight, extraRiceG: plan.extraRiceG })
   const totals = sumMacros(items)
 
   function pickTemplate(id: MealTemplateId) {
-    const next = templateItems(id, { alcoholNight })
+    const next = templateItems(id, { alcoholNight, extraRiceG: plan.extraRiceG })
     if (logged) onSave(id, next)
     else {
       setTemplateId(id)
@@ -47,7 +47,7 @@ export function MealCard({ plan, log, alcoholNight, onSave, onUpdate, onRemove, 
         .map((i) => (i.foodId === foodId ? item(foodId, Math.max(0, Math.round((i.qty + delta) * 10) / 10)) : i))
         .filter((i) => i.qty > 0)
     if (logged) onUpdate(change)
-    else setDraft((d) => change(d ?? templateItems(templateId, { alcoholNight })))
+    else setDraft((d) => change(d ?? templateItems(templateId, { alcoholNight, extraRiceG: plan.extraRiceG })))
   }
 
   function toggle() {

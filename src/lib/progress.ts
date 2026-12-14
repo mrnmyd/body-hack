@@ -1,7 +1,8 @@
 import { PROFILE } from '../data/profile.ts'
 import { addDays, daysBetween, type ISODate } from './dates.ts'
 import { isDayKept, questsFor, xpForDay, type DayData } from './quests.ts'
-import { sessionFor, SESSION_NAMES } from './schedule.ts'
+import { allMealsLogged } from './nutrition.ts'
+import { phaseFor, sessionFor, SESSION_NAMES } from './schedule.ts'
 import { rollingAverage } from './trend.ts'
 
 /** Cumulative XP needed to reach a level: 0, 100, 300, 600 … (level 8 at 2,800). */
@@ -87,7 +88,7 @@ export function driftFor(days: DayData[], today: ISODate): Drift {
     reasons.push(`Missed ${missed.length === 1 ? names[0] : `${missed.length} sessions`} in the last 7 days`)
   }
 
-  const unlogged = last3.filter((d) => d.meals.length < 3)
+  const unlogged = last3.filter((d) => !allMealsLogged(d.date, d.meals))
   if (last3.length === 3 && unlogged.length >= 2) reasons.push(`Meals not fully logged on ${unlogged.length} of the last 3 days`)
 
   if (last3.length === 3 && last3.every((d) => d.daily?.weightKg === undefined)) reasons.push('No weigh-in for 3 days')
@@ -96,7 +97,9 @@ export function driftFor(days: DayData[], today: ISODate): Drift {
   const trend = rollingAverage(weighIns)
   const latest = trend.at(-1)
   const weekAgo = latest && [...trend].reverse().find((t) => daysBetween(t.date, latest.date) >= 7)
-  if (latest && weekAgo && latest.weightKg - weekAgo.weightKg > 0.3) {
+  // A diet break puts water weight on and takes it off again: not drift.
+  const recentBreak = past.slice(-14).some((d) => (d.phase ?? phaseFor(d.date)).dietBreak)
+  if (latest && weekAgo && !recentBreak && latest.weightKg - weekAgo.weightKg > 0.3) {
     reasons.push(`7-day weight trend up ${(latest.weightKg - weekAgo.weightKg).toFixed(1)} kg in a week`)
   }
 

@@ -2,8 +2,8 @@ import { MEAL_TEMPLATES } from '../data/meals.ts'
 import { HABITS, stepsTarget } from '../data/profile.ts'
 import type { DailyLog, MealLog, Measurement, WorkoutLog } from '../db/db.ts'
 import { weekdayMon0, type ISODate } from './dates.ts'
-import { dayPlan, sumMacros, templateItems } from './nutrition.ts'
-import { phaseFor, sessionFor, SESSION_NAMES, weekNumber } from './schedule.ts'
+import { dayPlan, slotItems, sumMacros } from './nutrition.ts'
+import { phaseFor, sessionFor, SESSION_NAMES, weekNumber, type Phase } from './schedule.ts'
 import { emptyWorkoutLog, isExerciseDone, resolveSession } from './training.ts'
 
 /**
@@ -12,7 +12,7 @@ import { emptyWorkoutLog, isExerciseDone, resolveSession } from './training.ts'
  * Every quest maps to a plan target, never to app usage.
  */
 
-export type QuestId = 'weigh' | 'checkin' | 'sleep' | 'meal1' | 'creatine' | 'meal2' | 'train' | 'rehab' | 'meal3' | 'water' | 'steps'
+export type QuestId = 'weigh' | 'checkin' | 'sleep' | 'meal1' | 'creatine' | 'meal4' | 'meal2' | 'train' | 'rehab' | 'meal3' | 'water' | 'steps'
 
 export type Quest = {
   id: QuestId
@@ -30,6 +30,7 @@ export const XP: Record<QuestId, number> & { perfectDay: number } = {
   sleep: 20,
   meal1: 30,
   creatine: 10,
+  meal4: 30,
   meal2: 30,
   train: 100,
   rehab: 40,
@@ -46,12 +47,15 @@ export type DayData = {
   workout?: WorkoutLog
   /** The latest check-in in this day's Monday–Sunday week, on or before the day. */
   checkIn?: Measurement
+  /** The day's training phase including early deloads; `phaseFor(date)` when absent. */
+  phase?: Phase
 }
 
 const round = (n: number) => Math.round(n)
 
-export function questsFor({ date, daily, meals, workout, checkIn }: DayData): Quest[] {
+export function questsFor({ date, daily, meals, workout, checkIn, phase: dayPhase }: DayData): Quest[] {
   const plan = dayPlan(date)
+  const phase = dayPhase ?? phaseFor(date)
   const sessionId = sessionFor(date)
   const quests: Quest[] = []
   const add = (q: Omit<Quest, 'xp'>) => quests.push({ ...q, xp: XP[q.id] })
@@ -84,13 +88,13 @@ export function questsFor({ date, daily, meals, workout, checkIn }: DayData): Qu
     const id = `meal${slot.slot}` as const
     const log = meals.find((m) => m.slot === slot.slot)
     const templateId = (log?.templateId ?? slot.defaultTemplate) as keyof typeof MEAL_TEMPLATES
-    const totals = sumMacros(log?.items ?? templateItems(slot.defaultTemplate, { alcoholNight: !!daily?.alcohol }))
+    const totals = sumMacros(log?.items ?? slotItems(slot, slot.defaultTemplate, { alcoholNight: !!daily?.alcohol }))
     add({
       id,
       title: `${slot.title} · ${MEAL_TEMPLATES[templateId].name}`,
       detail: `${round(totals.kcal)} kcal · ${round(totals.proteinG)} g protein`,
       done: !!log,
-      hour: slot.slot === 1 ? 13 : slot.slot === 2 ? (plan.restDay ? 16 : 18) : 21,
+      hour: slot.slot === 1 ? 13 : slot.slot === 4 ? 16 : slot.slot === 2 ? (plan.restDay ? 16 : 18) : 21,
     })
     if (slot.slot === 1) {
       add({ id: 'creatine', title: 'Creatine 3–5 g', detail: 'With meal 1', done: !!daily?.creatine, hour: 13 })
@@ -98,7 +102,7 @@ export function questsFor({ date, daily, meals, workout, checkIn }: DayData): Qu
   }
 
   if (sessionId !== 'rest') {
-    const exercises = resolveSession(sessionId, phaseFor(date), workout?.swaps)
+    const exercises = resolveSession(sessionId, phase, workout?.swaps)
     const log = workout ?? emptyWorkoutLog(date, sessionId)
     // Insert training before meal 3: it happens at 7 pm.
     const meal3 = quests.findIndex((q) => q.id === 'meal3')
@@ -106,7 +110,7 @@ export function questsFor({ date, daily, meals, workout, checkIn }: DayData): Qu
       {
         id: 'train',
         title: SESSION_NAMES[sessionId],
-        detail: `${exercises.length} exercises + ${phaseFor(date).cardioMin} min incline walk`,
+        detail: `${phase.kind === 'deload' ? 'Deload: half sets, RPE 6 · ' : ''}${exercises.length} exercises + ${phase.cardioMin} min incline walk`,
         xp: XP.train,
         done: !!workout?.completed,
         hour: 19,

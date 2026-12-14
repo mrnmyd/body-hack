@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { MEAL3_ROTATION, SHOPPING_LIST, type MealTemplateId } from '../../data/meals.ts'
+import { DIET_BREAK_SHOPPING, MEAL3_ROTATION, SHOPPING_LIST, type MealTemplateId } from '../../data/meals.ts'
 
 const SHORT: Record<MealTemplateId, string> = {
   'oats-eggs': 'Oats',
+  'oats-milk-banana': 'Oats',
   'eggs-banana': 'Eggs',
   'curd-banana': 'Curd',
   'curd-cucumber': 'Curd',
@@ -42,8 +43,9 @@ export function RotationStrip({ todayIdx }: { todayIdx: number }) {
 }
 
 /** Weekly shopping list from the diet plan. Ticks are kept per week on this device. */
-export function ShoppingList({ weekOf }: { weekOf: string }) {
+export function ShoppingList({ weekOf, dietBreak = false }: { weekOf: string; dietBreak?: boolean }) {
   const key = `bodyhack.shopping.${weekOf}`
+  const list = dietBreak ? [...SHOPPING_LIST, ...DIET_BREAK_SHOPPING] : SHOPPING_LIST
   const [open, setOpen] = useState(false)
   const [ticked, setTicked] = useState<string[]>(() => JSON.parse(localStorage.getItem(key) ?? '[]') as string[])
 
@@ -66,12 +68,12 @@ export function ShoppingList({ weekOf }: { weekOf: string }) {
         </svg>
         <span className="flex-1">Shopping list</span>
         <span className="text-xs font-normal text-muted">
-          {ticked.length}/{SHOPPING_LIST.length}
+          {ticked.length}/{list.length}
         </span>
       </button>
       {open && (
         <ul className="flex flex-col gap-1 px-3.5 pb-3.5">
-          {SHOPPING_LIST.map((item) => (
+          {list.map((item) => (
             <li key={item}>
               <label className="flex min-h-10 items-center gap-3 text-[13px]">
                 <input type="checkbox" checked={ticked.includes(item)} onChange={() => toggle(item)} className="size-5 accent-lime" />

@@ -22,12 +22,13 @@ const TABLE_LABELS: Record<TableName, string> = {
   measurements: 'check-ins',
   photos: 'photos',
   gameEvents: 'events',
+  deloads: 'early deloads',
 }
 
 function summary(file: BackupFile) {
   const counts = backupCounts(file)
   return (Object.keys(TABLE_LABELS) as TableName[])
-    .filter((t) => t !== 'gameEvents')
+    .filter((t) => t !== 'gameEvents' && t !== 'deloads')
     .map((t) => `${counts[t]} ${TABLE_LABELS[t]}`)
     .join(' · ')
 }
