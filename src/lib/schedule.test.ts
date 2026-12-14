@@ -14,7 +14,10 @@ describe('schedule', () => {
   })
 
   it('applies the ramp-up weeks', () => {
-    expect(phaseFor('2026-12-20')).toMatchObject({ kind: 'ramp-up-1', setsOverride: 2, maxRpe: 7 })
+    // Week 1: RPE 7 and full sets, except day 1, which was trained at 2 sets.
+    expect(phaseFor('2026-12-14')).toMatchObject({ kind: 'ramp-up-1', setsOverride: 2, maxRpe: 7, cardioMin: 10 })
+    expect(phaseFor('2026-12-15')).toEqual({ kind: 'ramp-up-1', maxRpe: 7, cardioMin: 10 })
+    expect(phaseFor('2026-12-20')).toEqual({ kind: 'ramp-up-1', maxRpe: 7, cardioMin: 10 })
     expect(phaseFor('2026-12-21')).toMatchObject({ kind: 'ramp-up-2', maxRpe: 8 })
     expect(phaseFor('2026-12-28').kind).toBe('normal')
   })

@@ -41,7 +41,7 @@ export type Phase = {
   kind: 'ramp-up-1' | 'ramp-up-2' | 'normal' | 'deload'
   /** Caps every exercise's RPE; absent means use the plan's RPE. */
   maxRpe?: number
-  /** Replaces the plan's set count for every exercise (week 1 does 2 sets). */
+  /** Replaces the plan's set count for every exercise (only day 1, 14 Dec 2026, ran at 2 sets). */
   setsOverride?: number
   /** Deload: half the plan's sets, rounded up. */
   halfSets?: boolean
@@ -65,6 +65,13 @@ export function nextDeload(date: ISODate, start: ISODate = PROFILE.startDate): {
   return { week, start: addDays(start, (week - 1) * 7) }
 }
 
+/**
+ * Week 1 was planned at 2 sets per exercise. After day 1 the user chose the plan's full sets for
+ * the rest of the week (decided 14 Dec 2026), keeping the RPE 7 cap. Day 1 stays at 2 sets, as it
+ * was trained, so its logged session still reads as complete.
+ */
+const WEEK1_FULL_SETS_FROM = '2026-12-15'
+
 const DELOAD = { kind: 'deload', maxRpe: 6, halfSets: true, cardioMin: 20 } as const
 
 /**
@@ -75,7 +82,7 @@ const DELOAD = { kind: 'deload', maxRpe: 6, halfSets: true, cardioMin: 20 } as c
 export function phaseFor(date: ISODate, opts: { earlyDeloads?: ISODate[]; start?: ISODate } = {}): Phase {
   const start = opts.start ?? PROFILE.startDate
   const week = weekNumber(date, start)
-  if (week <= 1) return { kind: 'ramp-up-1', maxRpe: 7, setsOverride: 2, cardioMin: 10 }
+  if (week <= 1) return { kind: 'ramp-up-1', maxRpe: 7, cardioMin: 10, ...(date < WEEK1_FULL_SETS_FROM ? { setsOverride: 2 } : {}) }
   if (week === 2) return { kind: 'ramp-up-2', maxRpe: 8, cardioMin: 15 }
   if (isScheduledDeloadWeek(week)) return { ...DELOAD, dietBreak: true }
   const early = opts.earlyDeloads?.find((from) => from <= date && weekNumber(from, start) === week)
