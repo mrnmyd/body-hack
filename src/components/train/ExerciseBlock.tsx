@@ -13,6 +13,7 @@ import { getExercise } from '../../data/exercises.ts'
 import { CheckButton } from '../CheckButton.tsx'
 import { PainCheck } from './PainCheck.tsx'
 import { SetRow } from './SetRow.tsx'
+import { VideoSearchLink } from './VideoSearchLink.tsx'
 
 export type ExerciseActions = {
   logSet: (rx: ResolvedExercise, setNo: number, weightKg: number, reps: number, asPlanned: boolean) => void
@@ -67,6 +68,7 @@ export function ExerciseBlock({ rx, log, prefill, done, isCurrent, actions }: Pr
               : `${prescriptionLine(rx).split(' · ')[0]}${kg !== undefined ? ` · ${formatLoad(kg, rx.exercise)}` : ''}`}
           </span>
         </button>
+        <VideoSearchLink name={rx.exercise.name} />
         <CheckButton
           size="md"
           done={done}
@@ -102,7 +104,10 @@ export function ExerciseBlock({ rx, log, prefill, done, isCurrent, actions }: Pr
             </button>
           )}
         </div>
-        <h2 className="font-display text-lg leading-tight font-semibold">{rx.exercise.name}</h2>
+        <div className="flex items-start justify-between gap-2">
+          <h2 className="font-display text-lg leading-tight font-semibold">{rx.exercise.name}</h2>
+          <VideoSearchLink name={rx.exercise.name} />
+        </div>
         <div className="text-xs text-ink-soft">{prescriptionLine(rx)}</div>
         {rx.exercise.cues && <div className="text-xs leading-relaxed text-muted">{rx.exercise.cues.join(' · ')}</div>}
 

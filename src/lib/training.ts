@@ -214,3 +214,8 @@ export function formatLoad(kg: number | undefined, exercise: Exercise): string {
   if (exercise.loadType === 'assist') return kg === 0 ? 'Bodyweight' : `${formatKg(kg)} kg assist`
   return `${formatKg(kg)} kg`
 }
+
+/** YouTube's search results for an exercise. On a phone the link opens the YouTube app when it's installed. */
+export function youtubeSearchUrl(exerciseName: string) {
+  return `https://www.youtube.com/results?search_query=${encodeURIComponent(exerciseName)}`
+}
