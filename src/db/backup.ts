@@ -37,10 +37,11 @@ function dataUrlToBlob(url: string): Blob {
   return new Blob([bytes], { type: match[1] })
 }
 
-export async function exportBackup(database: BodyHackDB = db, now = new Date()): Promise<BackupFile> {
+/** `photos: false` leaves photos out (Drive sync uploads them as separate files). */
+export async function exportBackup(database: BodyHackDB = db, now = new Date(), opts: { photos?: boolean } = {}): Promise<BackupFile> {
   const tables = {} as Record<TableName, unknown[]>
   await database.transaction('r', TABLES.map((t) => database.table(t)), async () => {
-    for (const t of TABLES) tables[t] = await database.table(t).toArray()
+    for (const t of TABLES) tables[t] = t === 'photos' && opts.photos === false ? [] : await database.table(t).toArray()
   })
   tables.photos = await Promise.all(
     (tables.photos as ProgressPhoto[]).map(async ({ blob, ...rest }): Promise<StoredPhoto> => ({ ...rest, image: await blobToDataUrl(blob) })),
