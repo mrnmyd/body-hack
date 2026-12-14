@@ -1,4 +1,6 @@
 import { Dexie, type EntityTable } from 'dexie'
+import type { Macros } from '../data/foods.ts'
+import type { MealSlot } from '../data/meals.ts'
 import type { ISODate } from '../lib/dates.ts'
 import type { SessionId } from '../lib/schedule.ts'
 
@@ -15,17 +17,22 @@ export type DailyLog = {
   sleepHours?: number
   waterL?: number
   creatine?: boolean
-  alcoholDrinks?: number
+  /** Present = an alcohol night (planned exception, max 1 per week). */
+  alcohol?: Alcohol
   notes?: string
 }
 
+export type Alcohol = { pegs: number; beers: number }
+
 export type LoggedSet = {
   exerciseId: string
+  /** 1-based. */
   setNo: number
+  /** For `assist` exercises: kg of assistance (0 = bodyweight). */
   weightKg: number
   reps: number
   rpe?: number
-  /** True when logged by "as planned" (one tap or Finish session) rather than edited. */
+  /** True when logged as pre-filled (one tap or Finish session) rather than edited. */
   asPlanned: boolean
 }
 
@@ -34,20 +41,27 @@ export type WorkoutLog = {
   date: ISODate
   sessionId: SessionId
   sets: LoggedSet[]
-  /** Accessory exercises ticked done without per-set numbers. */
+  /** Exercises ticked done without per-set numbers (no known weight yet). */
   ticked: string[]
-  shoulderPain?: 'fine' | 'hurts'
+  /** Exercises skipped because they hurt and had no swap left. */
+  skipped: string[]
+  /** Keyed by the plan's exercise id (the slot), not the swap. */
+  painChecks: Record<string, 'hurts'>
+  /** Plan exercise id → exercise done instead today. */
   swaps: Record<string, string>
+  prepDone: boolean
   cardioMin?: number
   completed: boolean
 }
 
-export type MealItem = { food: string; grams: number; kcal: number; proteinG: number; fatG: number; carbsG: number }
+/** Macros are a snapshot at logging time, so later changes to the food table don't rewrite history. */
+export type MealItem = { foodId: string; qty: number } & Macros
 
+/** One per date and slot. */
 export type MealLog = {
   id?: number
   date: ISODate
-  slot: 1 | 2 | 3
+  slot: MealSlot
   templateId?: string
   items: MealItem[]
 }

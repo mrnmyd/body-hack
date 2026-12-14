@@ -1,5 +1,6 @@
 import { Outlet } from 'react-router'
 import { BottomNav } from './BottomNav.tsx'
+import { RestTimerBar } from './train/RestTimerBar.tsx'
 
 /** Phone-width column with the 5-tab bar pinned to the bottom. */
 export function AppShell() {
@@ -8,6 +9,7 @@ export function AppShell() {
       <main className="px-5 pt-[max(20px,env(safe-area-inset-top))] pb-32">
         <Outlet />
       </main>
+      <RestTimerBar />
       <BottomNav />
     </div>
   )
