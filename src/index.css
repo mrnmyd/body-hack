@@ -31,6 +31,16 @@
   --color-amber-line: #5c4317;
   /* drift */
   --color-coral: #ff7a6b;
+
+  /* Chart marks: deeper steps of cyan and lime that pass the dark-mode lightness band and
+     colour-blind checks (the neon tokens are too bright for marks). */
+  --color-chart-daily: #2f9cc0;
+  --color-chart-trend: #7aab35;
+  /* Adherence heatmap, one hue light→dark, validated as an ordinal ramp on the surface. */
+  --color-heat-1: #4b6e27;
+  --color-heat-2: #6a9632;
+  --color-heat-3: #8fc23f;
+  --color-heat-4: #b8f35a;
 }
 
 @layer base {
