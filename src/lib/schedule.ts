@@ -1,5 +1,5 @@
 import { PROFILE } from '../data/profile.ts'
-import { daysBetween, weekdayMon0, type ISODate } from './dates.ts'
+import { addDays, daysBetween, weekdayMon0, type ISODate } from './dates.ts'
 
 export type SessionId = 'push-a' | 'pull-a' | 'legs-a' | 'push-b' | 'pull-b' | 'legs-b' | 'rest'
 
@@ -38,18 +38,47 @@ export function weekNumber(date: ISODate, start: ISODate = PROFILE.startDate): n
 }
 
 export type Phase = {
-  kind: 'ramp-up-1' | 'ramp-up-2' | 'normal'
+  kind: 'ramp-up-1' | 'ramp-up-2' | 'normal' | 'deload'
   /** Caps every exercise's RPE; absent means use the plan's RPE. */
   maxRpe?: number
   /** Replaces the plan's set count for every exercise (week 1 does 2 sets). */
   setsOverride?: number
+  /** Deload: half the plan's sets, rounded up. */
+  halfSets?: boolean
   cardioMin: number
+  /** Diet-break week: ~2,400 kcal. Only the scheduled deload weeks carry one. */
+  dietBreak?: boolean
+  /** A deload started early from Train (falling strength), from this date to Sunday. */
+  earlyFrom?: ISODate
 }
 
-/** Ramp-up rules from docs/training-plan.md. Deload and diet-break phases come later. */
-export function phaseFor(date: ISODate, start: ISODate = PROFILE.startDate): Phase {
+/** Deloads (every 6–8 weeks) and diet breaks (every 8–10) line up at week 8, then every 8 weeks. */
+export const DELOAD_EVERY_WEEKS = 8
+
+export function isScheduledDeloadWeek(week: number): boolean {
+  return week >= DELOAD_EVERY_WEEKS && week % DELOAD_EVERY_WEEKS === 0
+}
+
+/** The next scheduled deload and diet-break week from `date` (this week if it is one). */
+export function nextDeload(date: ISODate, start: ISODate = PROFILE.startDate): { week: number; start: ISODate } {
+  const week = Math.max(DELOAD_EVERY_WEEKS, Math.ceil(weekNumber(date, start) / DELOAD_EVERY_WEEKS) * DELOAD_EVERY_WEEKS)
+  return { week, start: addDays(start, (week - 1) * 7) }
+}
+
+const DELOAD = { kind: 'deload', maxRpe: 6, halfSets: true, cardioMin: 20 } as const
+
+/**
+ * Phase rules from docs/training-plan.md: ramp-up weeks 1–2, scheduled deload + diet-break
+ * weeks, and early deloads started from Train (`earlyDeloads`: their start dates). An early
+ * deload runs from its start date to that Sunday and brings no diet break.
+ */
+export function phaseFor(date: ISODate, opts: { earlyDeloads?: ISODate[]; start?: ISODate } = {}): Phase {
+  const start = opts.start ?? PROFILE.startDate
   const week = weekNumber(date, start)
   if (week <= 1) return { kind: 'ramp-up-1', maxRpe: 7, setsOverride: 2, cardioMin: 10 }
   if (week === 2) return { kind: 'ramp-up-2', maxRpe: 8, cardioMin: 15 }
+  if (isScheduledDeloadWeek(week)) return { ...DELOAD, dietBreak: true }
+  const early = opts.earlyDeloads?.find((from) => from <= date && weekNumber(from, start) === week)
+  if (early) return { ...DELOAD, earlyFrom: early }
   return { kind: 'normal', cardioMin: 20 }
 }

@@ -8,7 +8,7 @@ import { db } from '../db/db.ts'
 import { useDay } from '../db/useDay.ts'
 import { usePlanDays } from '../db/usePlanDays.ts'
 import { navyBodyFatMale } from '../lib/bodyFat.ts'
-import { dayPlan, templateItems } from '../lib/nutrition.ts'
+import { dayPlan, slotItems } from '../lib/nutrition.ts'
 import { driftFor, levelFor, streakFor, totalXp } from '../lib/progress.ts'
 import { nextUp, questsFor, xpForDay, type Quest, type QuestId } from '../lib/quests.ts'
 import { dayNumber, weekNumber } from '../lib/schedule.ts'
@@ -29,6 +29,7 @@ const NEXT_ACTION: Record<QuestId, string> = {
   checkin: 'Check in',
   sleep: 'Log sleep',
   meal1: 'Log meal 1',
+  meal4: 'Log snack',
   meal2: 'Log meal 2',
   meal3: 'Log meal 3',
   creatine: 'Mark taken',
@@ -76,10 +77,11 @@ export function TodayScreen() {
         return setOpen((o) => (o === q.id ? null : q.id))
       case 'meal1':
       case 'meal2':
-      case 'meal3': {
+      case 'meal3':
+      case 'meal4': {
         if (q.done) return go('/fuel')
         const slot = plan.slots.find((s) => `meal${s.slot}` === q.id)!
-        return void saveMeal(slot.slot, slot.defaultTemplate, templateItems(slot.defaultTemplate, { alcoholNight: !!daily.alcohol }))
+        return void saveMeal(slot.slot, slot.defaultTemplate, slotItems(slot, slot.defaultTemplate, { alcoholNight: !!daily.alcohol }))
       }
       case 'creatine':
         return void updateDaily((d) => ({ ...d, creatine: !d.creatine }))

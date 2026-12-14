@@ -2,7 +2,8 @@ import type { FoodId } from './foods.ts'
 
 /** Meal templates and the weekly rotation from docs/diet-plan.md. Update together with the doc. */
 
-export type MealSlot = 1 | 2 | 3
+/** 1–3 every day; 4 is the extra snack of a diet-break week. */
+export type MealSlot = 1 | 2 | 3 | 4
 
 export type MealTemplate = {
   id: string
@@ -43,6 +44,17 @@ export const MEAL_TEMPLATES = {
       { foodId: 'egg', qty: 2 },
       { foodId: 'banana', qty: 1 },
     ],
+  },
+  'oats-milk-banana': {
+    id: 'oats-milk-banana',
+    slot: 4,
+    name: 'Oats + milk + banana',
+    items: [
+      { foodId: 'oats', qty: 50 },
+      { foodId: 'toned-milk', qty: 250 },
+      { foodId: 'banana', qty: 1 },
+    ],
+    note: 'Diet-break snack, about 4 pm. Same foods as meal 1, without the eggs.',
   },
   'curd-banana': {
     id: 'curd-banana',
@@ -142,4 +154,12 @@ export const SHOPPING_LIST: readonly string[] = [
   'Curd: 500 g',
   'Vegetables: 1 cabbage, 4–5 cucumbers, 1 kg tomatoes, 1 kg onions, 500 g frozen peas',
   'Ginger, garlic, chillies, lemons',
+]
+
+/** Extra for a diet-break week: 7 snacks (50 g oats, 250 ml milk, 1 banana) and 100 g more cooked rice a day. */
+export const DIET_BREAK_SHOPPING: readonly string[] = [
+  'Diet break: oats +350 g',
+  'Diet break: toned milk +1.75 L',
+  'Diet break: bananas +7',
+  'Diet break: rice +250 g raw',
 ]

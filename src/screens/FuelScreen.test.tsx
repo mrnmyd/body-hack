@@ -88,3 +88,16 @@ describe('FuelScreen', () => {
     await waitFor(async () => expect(await db.dailyLogs.get('2026-12-14')).toMatchObject({ waterL: 0.5, creatine: true }))
   })
 })
+
+describe('diet-break week', () => {
+  it('shows the 2,400 kcal target, the 4 pm snack and the extra rice', async () => {
+    const user = userEvent.setup()
+    renderOn('2027-02-01')
+    expect(await screen.findByText(/Diet-break week: about 2,400 kcal/)).toBeInTheDocument()
+    expect(screen.getByText(/diet break · 2,400 kcal target/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Log Diet-break snack: Oats + milk + banana' }))
+    await waitFor(async () => expect((await db.mealLogs.where({ date: '2027-02-01', slot: 4 }).first())?.templateId).toBe('oats-milk-banana'))
+    const main = screen.getByRole('region', { name: 'Main meal: Chicken + soya curry' })
+    expect(within(main).getAllByText('300 g rice (cooked)').length).toBeGreaterThan(0)
+  })
+})

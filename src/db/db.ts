@@ -83,6 +83,11 @@ export type ProgressPhoto = {
   blob: Blob
 }
 
+/** A deload started early from Train because strength fell; runs from `from` to that Sunday. */
+export type EarlyDeload = {
+  from: ISODate
+}
+
 export type GameEvent = {
   id?: number
   date: ISODate
@@ -97,6 +102,7 @@ export class BodyHackDB extends Dexie {
   measurements!: EntityTable<Measurement, 'date'>
   photos!: EntityTable<ProgressPhoto, 'id'>
   gameEvents!: EntityTable<GameEvent, 'id'>
+  deloads!: EntityTable<EarlyDeload, 'from'>
 
   constructor(name = 'bodyhack') {
     super(name)
@@ -108,6 +114,8 @@ export class BodyHackDB extends Dexie {
       photos: '++id, date',
       gameEvents: '++id, date, kind',
     })
+    // v2 (deload weeks): early deloads started from Train.
+    this.version(2).stores({ deloads: 'from' })
   }
 }
 

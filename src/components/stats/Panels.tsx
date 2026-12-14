@@ -7,6 +7,7 @@ const card = 'flex flex-col gap-3 rounded-3xl border border-line bg-surface p-4'
 
 const COACH_TONE = {
   early: { label: 'Too early', className: 'text-cyan', icon: 'M12 7v5l3 2' },
+  break: { label: 'Diet break', className: 'text-cyan', icon: 'M9 9v6M15 9v6' },
   'on-track': { label: 'On track', className: 'text-lime', icon: 'M8 12.5l3 3 5-6' },
   cut: { label: 'Adjust: cut', className: 'text-amber', icon: 'M12 8v5M12 16h.01' },
   add: { label: 'Adjust: add', className: 'text-amber', icon: 'M12 8v5M12 16h.01' },

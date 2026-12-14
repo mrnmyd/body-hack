@@ -24,6 +24,9 @@ export const PROFILE = {
 export const DIET_TARGETS = {
   kcal: 1800,
   kcalFloor: 1700,
+  /** Diet-break week (every 8 weeks, with the deload): ~2,400 kcal via more rice and one extra meal. */
+  dietBreakKcal: 2400,
+  dietBreakExtraRiceG: 100,
   proteinG: 142,
   fatG: 58,
   carbsG: 180,

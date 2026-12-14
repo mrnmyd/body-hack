@@ -5,7 +5,7 @@ import { db, type BodyHackDB, type ProgressPhoto } from './db.ts'
  * every table; photos travel as data URLs so one file restores everything.
  */
 
-export const TABLES = ['dailyLogs', 'workoutLogs', 'mealLogs', 'measurements', 'photos', 'gameEvents'] as const
+export const TABLES = ['dailyLogs', 'workoutLogs', 'mealLogs', 'measurements', 'photos', 'gameEvents', 'deloads'] as const
 export type TableName = (typeof TABLES)[number]
 
 type StoredPhoto = Omit<ProgressPhoto, 'blob'> & { image: string }

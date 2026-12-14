@@ -96,3 +96,43 @@ describe('TrainScreen', () => {
     expect(screen.getAllByText(/87.5 kg × 5/, { selector: 'span' })).toHaveLength(3)
   })
 })
+
+describe('deload weeks', () => {
+  afterEach(async () => {
+    await db.deloads.clear()
+  })
+
+  it('runs week 8 as a deload with half sets', async () => {
+    renderOn('2027-02-01')
+    expect(await screen.findByText(/Deload and diet-break week/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Log Flat barbell bench press set 2' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Log Flat barbell bench press set 3' })).not.toBeInTheDocument()
+  })
+
+  it('offers an early deload when a lift falls two sessions in a row, and can cancel it', async () => {
+    const user = userEvent.setup()
+    const bench = (date: string, kg: number) => ({
+      date,
+      sessionId: 'push-a' as const,
+      sets: [{ exerciseId: 'bench-press', setNo: 1, weightKg: kg, reps: 6, asPlanned: true }],
+      ticked: [],
+      skipped: [],
+      painChecks: {},
+      swaps: {},
+      prepDone: true,
+      completed: true,
+    })
+    await db.workoutLogs.bulkAdd([bench('2027-01-04', 92.5), bench('2027-01-11', 90), bench('2027-01-18', 87.5)])
+    renderOn('2027-01-19')
+    const offer = await screen.findByRole('region', { name: 'Deload suggestion' })
+    expect(offer).toHaveTextContent('Flat barbell bench press fell two sessions in a row')
+    await user.click(within(offer).getByRole('button', { name: 'Deload this week' }))
+    expect(await screen.findByText(/Deload until Sunday, started early/)).toBeInTheDocument()
+    expect(await db.deloads.toArray()).toEqual([{ from: '2027-01-19' }])
+    expect(screen.queryByRole('region', { name: 'Deload suggestion' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Cancel the deload/ }))
+    expect(await screen.findByRole('region', { name: 'Deload suggestion' })).toBeInTheDocument()
+    expect(await db.deloads.count()).toBe(0)
+  })
+})

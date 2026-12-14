@@ -3,7 +3,7 @@ import type { Measurement } from '../db/db.ts'
 import { waistToHeight } from './bodyFat.ts'
 import type { ISODate } from './dates.ts'
 import { bodyFatHistory } from './journey.ts'
-import { weekStart } from './nutrition.ts'
+import { allMealsLogged, weekStart } from './nutrition.ts'
 import { streakFor } from './progress.ts'
 import { questsFor, type DayData } from './quests.ts'
 import { weekNumber } from './schedule.ts'
@@ -138,7 +138,7 @@ export function achievementsFor({ days, measurements, today }: Ctx): Achievement
     const r = runOf(days, ok, 7)
     add({ id, mark, label, detail, earnedOn: r.earnedOn, progress: `Best ${r.best} / 7 days` })
   }
-  habit('fuel-week', 'F7', 'Fuel week', 'All three meals logged 7 days in a row.', (d) => d.meals.length >= 3)
+  habit('fuel-week', 'F7', 'Fuel week', 'Every planned meal logged 7 days in a row.', (d) => allMealsLogged(d.date, d.meals))
   habit('steps-week', 'S7', 'Step week', "Hit the day's steps target 7 days in a row.", (d) => (d.daily?.steps ?? 0) >= stepsTarget(weekNumber(d.date)))
   habit('sleep-week', 'Z7', 'Sleep week', `${HABITS.sleepHoursMin} h or more of sleep 7 nights in a row.`, (d) => (d.daily?.sleepHours ?? 0) >= HABITS.sleepHoursMin)
   const waistCheckIns = checkIns.filter((m) => m.waistIn !== undefined && m.neckIn !== undefined)
