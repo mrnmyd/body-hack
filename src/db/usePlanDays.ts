@@ -1,19 +1,21 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import type { ISODate } from '../lib/dates.ts'
+import { daysBetween, type ISODate } from '../lib/dates.ts'
+import { weekStart } from '../lib/nutrition.ts'
 import { planDays } from '../lib/progress.ts'
 import type { DayData } from '../lib/quests.ts'
 import { db, type MealLog } from './db.ts'
 
 /**
- * Every plan day up to `today`, joined across the daily, meal and workout tables.
+ * Every plan day up to `today`, joined across the daily, meal, workout and measurement tables.
  * A single user logs a few rows a day, so loading all of it stays small for years.
  */
 export function usePlanDays(today: ISODate): DayData[] | undefined {
   return useLiveQuery(async () => {
-    const [dailies, meals, workouts] = await Promise.all([
+    const [dailies, meals, workouts, measurements] = await Promise.all([
       db.dailyLogs.toArray(),
       db.mealLogs.toArray(),
       db.workoutLogs.toArray(),
+      db.measurements.orderBy('date').toArray(),
     ])
     const daily = new Map(dailies.map((d) => [d.date, d]))
     const workout = new Map(workouts.map((w) => [w.date, w]))
@@ -27,6 +29,7 @@ export function usePlanDays(today: ISODate): DayData[] | undefined {
       daily: daily.get(date),
       meals: mealsByDate.get(date) ?? [],
       workout: workout.get(date),
+      checkIn: measurements.findLast((m) => m.date <= date && daysBetween(weekStart(date), m.date) >= 0),
     }))
   }, [today])
 }

@@ -26,6 +26,7 @@ const START_BF = navyBodyFatMale(PROFILE.heightCm, PROFILE.start.waistIn, PROFIL
 
 const NEXT_ACTION: Record<QuestId, string> = {
   weigh: 'Log weight',
+  checkin: 'Check in',
   sleep: 'Log sleep',
   meal1: 'Log meal 1',
   meal2: 'Log meal 2',
@@ -87,6 +88,8 @@ export function TodayScreen() {
       case 'train':
       case 'rehab':
         return go('/train')
+      case 'checkin':
+        return go('/journey/check-in')
     }
   }
 

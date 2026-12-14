@@ -1,7 +1,7 @@
 import { MEAL_TEMPLATES } from '../data/meals.ts'
 import { HABITS, stepsTarget } from '../data/profile.ts'
-import type { DailyLog, MealLog, WorkoutLog } from '../db/db.ts'
-import type { ISODate } from './dates.ts'
+import type { DailyLog, MealLog, Measurement, WorkoutLog } from '../db/db.ts'
+import { weekdayMon0, type ISODate } from './dates.ts'
 import { dayPlan, sumMacros, templateItems } from './nutrition.ts'
 import { phaseFor, sessionFor, SESSION_NAMES, weekNumber } from './schedule.ts'
 import { emptyWorkoutLog, isExerciseDone, resolveSession } from './training.ts'
@@ -12,7 +12,7 @@ import { emptyWorkoutLog, isExerciseDone, resolveSession } from './training.ts'
  * Every quest maps to a plan target, never to app usage.
  */
 
-export type QuestId = 'weigh' | 'sleep' | 'meal1' | 'creatine' | 'meal2' | 'train' | 'rehab' | 'meal3' | 'water' | 'steps'
+export type QuestId = 'weigh' | 'checkin' | 'sleep' | 'meal1' | 'creatine' | 'meal2' | 'train' | 'rehab' | 'meal3' | 'water' | 'steps'
 
 export type Quest = {
   id: QuestId
@@ -26,6 +26,7 @@ export type Quest = {
 
 export const XP: Record<QuestId, number> & { perfectDay: number } = {
   weigh: 20,
+  checkin: 40,
   sleep: 20,
   meal1: 30,
   creatine: 10,
@@ -38,11 +39,18 @@ export const XP: Record<QuestId, number> & { perfectDay: number } = {
   perfectDay: 50,
 }
 
-export type DayData = { date: ISODate; daily?: DailyLog; meals: MealLog[]; workout?: WorkoutLog }
+export type DayData = {
+  date: ISODate
+  daily?: DailyLog
+  meals: MealLog[]
+  workout?: WorkoutLog
+  /** The latest check-in in this day's Monday–Sunday week, on or before the day. */
+  checkIn?: Measurement
+}
 
 const round = (n: number) => Math.round(n)
 
-export function questsFor({ date, daily, meals, workout }: DayData): Quest[] {
+export function questsFor({ date, daily, meals, workout, checkIn }: DayData): Quest[] {
   const plan = dayPlan(date)
   const sessionId = sessionFor(date)
   const quests: Quest[] = []
@@ -55,6 +63,15 @@ export function questsFor({ date, daily, meals, workout }: DayData): Quest[] {
     done: daily?.weightKg !== undefined,
     hour: 6,
   })
+  if (weekdayMon0(date) === 6) {
+    add({
+      id: 'checkin',
+      title: 'Sunday check-in',
+      detail: checkIn?.waistIn ? `Waist ${checkIn.waistIn} in, neck ${checkIn.neckIn ?? '?'} in` : 'Waist and neck, fasted, at the navel',
+      done: !!checkIn?.waistIn && !!checkIn.neckIn,
+      hour: 8,
+    })
+  }
   add({
     id: 'sleep',
     title: `Sleep ${HABITS.sleepHoursMin} h or more`,
