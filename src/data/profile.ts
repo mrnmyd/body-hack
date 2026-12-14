@@ -29,3 +29,19 @@ export const DIET_TARGETS = {
   carbsG: 180,
   waterL: { min: 3, max: 4 },
 } as const
+
+/** Daily habits from docs/training-plan.md and docs/intake.md §5. */
+export const HABITS = {
+  sleepHoursMin: 7,
+  waterLMin: 3,
+  /**
+   * Steps ramp from ~3k to 8–10k over 2–3 weeks. The plan gives no weekly numbers;
+   * these steps are the app's interpretation.
+   */
+  stepsByWeek: [5000, 6500, 8000],
+} as const
+
+export function stepsTarget(week: number): number {
+  const ramp = HABITS.stepsByWeek
+  return ramp[Math.min(Math.max(week, 1), ramp.length) - 1]
+}

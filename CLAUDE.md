@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project state
 
-BodyHack is a personal fat-loss tracking app for a single user (Mrinmoy), planned as a **mobile-first React PWA** hosted on **Vercel with no backend**: all data stays on the device, so backup/export is a core feature, not an extra. The UI is meant to be modern and game-like, with a dashboard that makes predictions from the daily data. As of 14 Dec 2026 the project skeleton is set up: an app shell with 5 tabs, a working Today screen (weigh-in saved to IndexedDB) and placeholder screens for the rest.
+BodyHack is a personal fat-loss tracking app for a single user (Mrinmoy), planned as a **mobile-first React PWA** hosted on **Vercel with no backend**: all data stays on the device, so backup/export is a core feature, not an extra. The UI is meant to be modern and game-like, with a dashboard that makes predictions from the daily data. As of 14 Dec 2026 the project skeleton is set up: an app shell with 5 tabs, a working Today screen (daily quests, XP and levels, streak with shields, drift meter), a working Train screen (one-tap logging), a working Fuel screen, and placeholder screens for Stats and Journey.
 
 ## Commands
 
@@ -24,6 +24,13 @@ BodyHack is a personal fat-loss tracking app for a single user (Mrinmoy), planne
 - `src/lib/`: pure domain logic (dates, schedule and ramp-up phases, US Navy body fat, rolling average), each with a `*.test.ts` beside it. Keep calculations here, out of components, so they stay testable.
 - Dates are local calendar days stored as `'YYYY-MM-DD'` strings (`src/lib/dates.ts`). Components get the current time from `useNow()`, not `new Date()` during render, because the PWA stays open across midnight; oxlint's `react(purity)` rule also flags `new Date()` in render.
 - `src/data/profile.ts`: seed values and diet targets from the docs.
+- Training: `src/lib/training.ts` holds the pure rules: applying swaps and phases (`resolveSession`), pre-fills and double progression (`prefill`, never past `maxLoadKg`), and the pain swap chain and Finish session as `WorkoutLog → WorkoutLog` functions. `src/db/useWorkout.ts` reads today's log plus history and applies those functions in a transaction. Set logs are keyed by the exercise actually done; `swaps`, `painChecks` and `skipped` are keyed by the plan's exercise id (the slot).
+- The rest timer (`src/lib/restTimer.ts`) is an end timestamp in localStorage behind `useSyncExternalStore`, so it survives tab switches and reloads. `RestTimerBar` is mounted in `AppShell`.
+- `useToday()` honours `?date=YYYY-MM-DD` to test any plan day locally (e.g. `/train?date=2027-01-04`); the tab bar drops the parameter.
+- Fuel: `src/lib/nutrition.ts` builds the day's plan (`dayPlan`: three slots, the meal-3 rotation, the Sunday rest-day variant, alcohol-night drops) and does the macro maths. Food values are per 100 g/ml, or per piece or teaspoon, in the state the plan weighs them (meat raw, rice cooked, oats/soya/dal dry). Logged `MealItem`s store a macro snapshot. `src/db/useDay.ts` holds the daily log, the day's meals and the week's daily logs.
+- **Every write applies a change function to the stored record inside a Dexie transaction** (`update(fn)`, `updateDaily(fn)`, `updateMeal(slot, fn)`). Never write values computed from render-time props or event objects read later: rapid taps then drop increments, and React resets a controlled checkbox before an async write reads `e.target.checked`.
+- Game layer: XP is **derived from the logs, never stored**, so editing a log can't leave XP out of sync. `src/lib/quests.ts` turns a day's daily log, meals and workout (`DayData`) into its quests and XP; `src/lib/progress.ts` computes levels, the streak (a day is kept when the session is done on a training day and at least 70% of quests are done; each 7 kept days earn a shield, max 2) and the drift meter. `src/db/usePlanDays.ts` loads every plan day for them. The `gameEvents` table stays in the schema but is unused.
+- The steps target ramps 5,000 / 6,500 / 8,000 by plan week (`HABITS.stepsByWeek` in `src/data/profile.ts`). This is an interpretation, not something the docs state.
 - Tests: jsdom + `fake-indexeddb` (`src/test/setup.ts`). Vitest globals are off, so import `describe`/`it`/`expect` from `vitest`.
 - Deployment: Vercel static hosting; `vercel.json` rewrites every path to `index.html` for client-side routes.
 
@@ -34,7 +41,7 @@ BodyHack is a personal fat-loss tracking app for a single user (Mrinmoy), planne
 - `docs/diet-plan.md`: calorie/macro targets, the three meal slots, meal-3 weekly rotation, rest-day / pork-thali / alcohol exceptions, shopping list and adjustment rules.
 - `docs/intake.md`: background (stats, history, injuries, lifestyle). **Where it conflicts with training-plan.md or diet-plan.md, the plans win** (for example, intake lists the *old* routine with overhead pressing and back squats, which the app must not use).
 
-Whether the markdown plans stay the source of truth (parsed or converted to JSON) or the app takes over is still open (app-notes §8). Don't hard-code plan data in a way that makes that decision for the user without asking.
+Decided 14 Dec 2026: the app's source of truth is typed data files transcribed from the docs (`src/data/exercises.ts`, `src/data/sessions.ts`, `src/data/foods.ts`, `src/data/meals.ts`). The docs stay the readable reference. When a plan doc changes, update the matching data file in the same change; `src/data/plan.test.ts` checks swap targets, the injury bans, the RDL cap and the plan's hard-set totals; `src/lib/nutrition.test.ts` checks that the meal templates reproduce the diet plan's meal and day totals. In-app editing may come later on top of this.
 
 ## Domain rules that span several docs
 
@@ -47,6 +54,7 @@ These are the easy-to-miss constraints that the app logic has to enforce:
 - **Diet targets:** 1,800 kcal (never below the 1,700 floor), ~142 g protein, ~58 g fat, ~180 g carbs. Sunday rest day is lower (~1,650–1,700, less rice). Saturday pork thali and alcohol nights (max 1×/week, drinks count toward calories) are *planned exceptions*, not failures.
 - **Food weights** use different bases: meat raw, rice cooked, oats/soya/dal dry. The `food` model needs a unit basis per item.
 - **Weekly adjustment** runs on the 7-day rolling average weight: loss <0.5 kg/week for 2 weeks → cut 100–150 kcal (rice first) or add 2k steps; loss >1.1 kg/week or fast strength loss → add 100–150 kcal.
+- **Known gaps the user accepted (14 Dec 2026), not to be "fixed":** with the plan's portions, Sunday (egg curry + 40 g soya + curd snack) comes to ~1,550 kcal and ~104 g protein, and the pork-thali Saturday to ~1,790 kcal (the plan guessed 1,900–2,000). The app shows the real numbers; don't change the templates to hit targets.
 - **Body fat** is the US Navy formula (male: height, waist, neck). BIA scale readings are secondary only (±3–5%).
 - **Schedule:** week starts Monday 14 Dec 2026; Mon Push A, Tue Pull A, Wed Legs A, Thu Push B, Fri Pull B, Sat Legs B, Sun rest. He trains after 7 pm and eats at ~1 pm, ~6:15 pm and ~9 pm, so the gym/evening flow is the primary use case (offline support matters).
 
