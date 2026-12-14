@@ -72,6 +72,7 @@ These are the easy-to-miss constraints that the app logic has to enforce:
 - Full game layer: XP and levels, daily quests, streaks with shields, a drift meter, achievements, and a 12-stage Journey map from 22% to 10% body fat with an avatar that gets leaner. Every reward maps to a plan target, never to app usage.
 - Backup: both a manual JSON export/import and optional Google Drive sync (client-side OAuth, no server).
 - Images: illustrated style (custom SVG for exercises, muscle maps and avatars), not photos.
+- Exercise videos (decided 14 Dec 2026): no stored video links. Each exercise in Train has a play button (`VideoSearchLink`) that opens a YouTube search for the name of the exercise actually done (swaps included). It opens in a new tab or the YouTube app, so it needs internet.
 - Theme: dark with neon accents for now; the final theme is still to be decided.
 - Workout logging is "confirm, don't type": sets are pre-filled (last session's numbers, or the new weight when progression is due) and one tap logs one. Only key lifts are logged per set; accessories get one tick per exercise. "Finish session" can log everything left as planned. A completed session earns full XP and keeps the streak however much detail was logged, so a lazy log never costs him the streak.
 - 5-tab layout: Today, Train, Fuel, Stats, Journey. Clickable mockup: https://claude.ai/artifact/6oCGhXLqK6YrHJdvQK7RSZ

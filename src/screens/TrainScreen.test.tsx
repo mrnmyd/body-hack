@@ -67,6 +67,24 @@ describe('TrainScreen', () => {
     expect(await screen.findByRole('heading', { name: 'Flat barbell bench press' })).toBeInTheDocument()
   })
 
+  it('links each exercise to a YouTube search for the exercise actually done', async () => {
+    const user = userEvent.setup()
+    renderOn('2026-12-14')
+    const pecDeck = await screen.findByRole('link', { name: 'Search YouTube for Pec deck' })
+    expect(pecDeck).toHaveAttribute('href', 'https://www.youtube.com/results?search_query=Pec%20deck')
+    expect(pecDeck).toHaveAttribute('target', '_blank')
+    expect(screen.getByRole('link', { name: 'Search YouTube for Face pull (rope)' })).toHaveAttribute(
+      'href',
+      'https://www.youtube.com/results?search_query=Face%20pull%20(rope)',
+    )
+
+    // After a pain swap the button searches the replacement.
+    const bench = screen.getByRole('heading', { name: 'Flat barbell bench press' }).closest('section')!
+    expect(within(bench).getByRole('link', { name: 'Search YouTube for Flat barbell bench press' })).toBeInTheDocument()
+    await user.click(within(bench).getByRole('button', { name: 'Hurts 4+' }))
+    expect(await screen.findByRole('link', { name: 'Search YouTube for Flat neutral-grip DB press' })).toBeInTheDocument()
+  })
+
   it('finishes the session: logs the rest as planned', async () => {
     const user = userEvent.setup()
     renderOn('2026-12-14')
