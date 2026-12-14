@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router'
+import { DriveSection } from '../components/journey/DriveSection.tsx'
 import { ScreenHeader } from '../components/ScreenHeader.tsx'
 import {
   backupCounts,
@@ -131,9 +132,11 @@ export function BackupScreen() {
         }
       />
 
+      <DriveSection />
+
       <section className="flex flex-col gap-3 rounded-3xl border border-line bg-surface p-4">
         <div className="flex flex-col gap-1">
-          <span className="font-semibold">Save a backup</span>
+          <span className="font-semibold">Save a backup file</span>
           <span className="text-[13px] text-ink-soft">
             One file with every log, check-in and photo. Save it to Google Drive or Files from the share sheet, ideally every Sunday after the
             check-in.
@@ -177,10 +180,6 @@ export function BackupScreen() {
         </p>
       )}
 
-      <p className="text-xs leading-relaxed text-muted">
-        Automatic Google Drive sync comes later: it needs a Google Cloud sign-in client set up first. Until then the share sheet can save straight to
-        Drive.
-      </p>
     </div>
   )
 }

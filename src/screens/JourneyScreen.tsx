@@ -8,6 +8,7 @@ import { ScreenHeader } from '../components/ScreenHeader.tsx'
 import { PROFILE } from '../data/profile.ts'
 import { LAST_BACKUP_KEY } from '../db/backup.ts'
 import { db } from '../db/db.ts'
+import { useDriveSync } from '../db/useDriveSync.ts'
 import { usePlanDays } from '../db/usePlanDays.ts'
 import { achievementsFor } from '../lib/achievements.ts'
 import { daysBetween, shortDate, toISODate } from '../lib/dates.ts'
@@ -26,6 +27,7 @@ export function JourneyScreen() {
   const measurements = useLiveQuery(() => db.measurements.orderBy('date').toArray(), [])
   const photoDates = useLiveQuery(async () => (await db.photos.toArray()).map((p) => p.date), [])
   const [picked, setPicked] = useState<number | null>(null)
+  const drive = useDriveSync()
 
   if (!days || !measurements || !photoDates) return null
 
@@ -115,12 +117,14 @@ export function JourneyScreen() {
         <Link to={`/journey/backup${search}`} className="flex items-center justify-between gap-3 rounded-[18px] border border-line bg-surface px-4 py-3.5">
           <span className="flex flex-col">
             <span className="font-semibold">Backup</span>
-            <span className={`text-xs ${backupAge === undefined || backupAge >= 7 ? 'text-amber' : 'text-muted'}`}>
-              {backupAge === undefined
-                ? 'Never backed up: your data lives only on this phone'
-                : backupAge === 0
-                  ? 'Backed up today'
-                  : `Last backup ${backupAge} ${backupAge === 1 ? 'day' : 'days'} ago`}
+            <span className={`text-xs ${backupAge === undefined || backupAge >= 7 || drive.status.kind === 'conflict' || (drive.dirty && drive.status.kind === 'needs-sign-in') ? 'text-amber' : 'text-muted'}`}>
+              {drive.status.kind === 'conflict'
+                ? 'Google Drive needs a decision'
+                : drive.stored.connected && drive.dirty && drive.status.kind === 'needs-sign-in'
+                  ? 'Drive: changes waiting, tap to sync'
+                  : backupAge === undefined
+                    ? 'Never backed up: your data lives only on this phone'
+                    : `${drive.stored.connected ? 'Drive synced' : 'Last backup'} ${backupAge === 0 ? 'today' : `${backupAge} ${backupAge === 1 ? 'day' : 'days'} ago`}`}
             </span>
           </span>
           <span className="text-sm font-semibold text-cyan">Open</span>
