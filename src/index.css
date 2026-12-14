@@ -1,0 +1,47 @@
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/space-grotesk';
+@import 'tailwindcss';
+
+/* Design tokens from the mockup (dark theme with neon accents; final theme still open). */
+@theme {
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --font-display: 'Space Grotesk Variable', 'Inter Variable', sans-serif;
+
+  --color-ground: #0a0e14;
+  --color-surface: #121822;
+  --color-surface-2: #1a2230;
+  --color-line: #243042;
+  --color-line-strong: #2b3850;
+
+  --color-ink: #eef2f7;
+  --color-ink-soft: #c3ccd9;
+  --color-muted: #8d99ab;
+
+  /* progress / done */
+  --color-lime: #b8f35a;
+  --color-lime-deep: #1b2a12;
+  --color-lime-line: #3d5a1f;
+  /* XP / info */
+  --color-cyan: #56d4f5;
+  --color-cyan-deep: #10202a;
+  --color-cyan-line: #1f4558;
+  /* warnings, pain, planned exceptions */
+  --color-amber: #ffb547;
+  --color-amber-deep: #2a2112;
+  --color-amber-line: #5c4317;
+  /* drift */
+  --color-coral: #ff7a6b;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-ground font-sans text-ink antialiased;
+  }
+  button {
+    cursor: pointer;
+  }
+}

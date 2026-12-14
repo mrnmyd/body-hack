@@ -1,0 +1,31 @@
+/** Seed values from docs/intake.md and docs/app-notes.md §4. */
+export const PROFILE = {
+  name: 'Mrinmoy',
+  sex: 'male',
+  birthday: '1996-12-31',
+  heightCm: 179,
+  startDate: '2026-12-14',
+  start: {
+    weightKg: 88.2,
+    waistIn: 37,
+    neckIn: 16,
+    chestIn: 42,
+    bicepsIn: 15,
+    thighsIn: 23,
+  },
+  goal: {
+    bodyFatPct: 10,
+    weightKg: { min: 76, max: 78 },
+    waistIn: { min: 32, max: 33 },
+  },
+} as const
+
+/** Daily targets from docs/diet-plan.md. */
+export const DIET_TARGETS = {
+  kcal: 1800,
+  kcalFloor: 1700,
+  proteinG: 142,
+  fatG: 58,
+  carbsG: 180,
+  waterL: { min: 3, max: 4 },
+} as const
