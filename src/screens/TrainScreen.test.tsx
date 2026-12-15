@@ -14,11 +14,11 @@ function renderOn(date: string) {
   )
 }
 
-const todaysLog = (date: string) => db.workoutLogs.where('date').equals(date).first()
+const todaysLog = (date: string) => db.workouts.where('date').equals(date).first()
 
 afterEach(async () => {
   clearRest()
-  await db.workoutLogs.clear()
+  await db.workouts.clear()
 })
 
 describe('TrainScreen', () => {
@@ -98,7 +98,7 @@ describe('TrainScreen', () => {
   })
 
   it('pre-fills from last week and suggests a weight increase', async () => {
-    await db.workoutLogs.add({
+    await db.workouts.add({
       date: '2026-12-21',
       sessionId: 'push-a',
       sets: [1, 2, 3].map((setNo) => ({ exerciseId: 'bench-press', setNo, weightKg: 85, reps: 8, asPlanned: false })),
@@ -140,13 +140,13 @@ describe('deload weeks', () => {
       prepDone: true,
       completed: true,
     })
-    await db.workoutLogs.bulkAdd([bench('2027-01-04', 92.5), bench('2027-01-11', 90), bench('2027-01-18', 87.5)])
+    await db.workouts.bulkAdd([bench('2027-01-04', 92.5), bench('2027-01-11', 90), bench('2027-01-18', 87.5)])
     renderOn('2027-01-19')
     const offer = await screen.findByRole('region', { name: 'Deload suggestion' })
     expect(offer).toHaveTextContent('Flat barbell bench press fell two sessions in a row')
     await user.click(within(offer).getByRole('button', { name: 'Deload this week' }))
     expect(await screen.findByText(/Deload until Sunday, started early/)).toBeInTheDocument()
-    expect(await db.deloads.toArray()).toEqual([{ from: '2027-01-19' }])
+    expect(await db.deloads.toArray()).toMatchObject([{ from: '2027-01-19' }])
     expect(screen.queryByRole('region', { name: 'Deload suggestion' })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /Cancel the deload/ }))

@@ -14,8 +14,8 @@ export function usePlanDays(today: ISODate): DayData[] | undefined {
   return useLiveQuery(async () => {
     const [dailies, meals, workouts, measurements, deloads] = await Promise.all([
       db.dailyLogs.toArray(),
-      db.mealLogs.toArray(),
-      db.workoutLogs.toArray(),
+      db.meals.toArray(),
+      db.workouts.toArray(),
       db.measurements.orderBy('date').toArray(),
       db.deloads.toArray(),
     ])

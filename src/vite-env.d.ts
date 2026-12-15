@@ -1,8 +1,8 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
-  /** OAuth client ID for Google Drive sync (a Web application client). Empty: sync is off. */
-  readonly VITE_GOOGLE_CLIENT_ID?: string
+  /** The Dexie Cloud database URL (from dexie-cloud.json). Empty: sync is off and the app is local-only. */
+  readonly VITE_DEXIE_CLOUD_URL?: string
 }
 
 interface ImportMeta {

@@ -43,7 +43,7 @@ async function shrink(file: File): Promise<Blob> {
 export function CheckInScreen() {
   const { today } = useToday()
   const measurements = useLiveQuery(() => db.measurements.orderBy('date').toArray(), [])
-  const photos = useLiveQuery(() => db.photos.toArray(), [])
+  const photos = useLiveQuery(() => db.progressPhotos.toArray(), [])
   if (!measurements || !photos) return null
   // Remount the form when the day changes, so it starts from that day's values.
   return <CheckInForm key={today} today={today} measurements={measurements} photos={photos} />
@@ -112,10 +112,8 @@ function CheckInForm({ today, measurements, photos }: FormProps) {
   async function addPhoto(pose: ProgressPhoto['pose'], file: File | undefined) {
     if (!file) return
     const blob = await shrink(file)
-    await db.transaction('rw', db.photos, async () => {
-      await db.photos.where('date').equals(today).filter((p) => p.pose === pose).delete()
-      await db.photos.add({ date: today, pose, blob })
-    })
+    // Keyed by [date+pose], so a retake replaces the photo.
+    await db.progressPhotos.put({ date: today, pose, blob })
   }
 
   const stepper = (f: { key: Field; label: string }) => (

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router'
-import { DriveSection } from '../components/journey/DriveSection.tsx'
+import { CloudSection } from '../components/journey/CloudSection.tsx'
 import { ScreenHeader } from '../components/ScreenHeader.tsx'
 import {
   backupCounts,
@@ -18,18 +18,17 @@ import { useToday } from '../lib/useToday.ts'
 
 const TABLE_LABELS: Record<TableName, string> = {
   dailyLogs: 'days',
-  workoutLogs: 'sessions',
-  mealLogs: 'meals',
+  workouts: 'sessions',
+  meals: 'meals',
   measurements: 'check-ins',
-  photos: 'photos',
-  gameEvents: 'events',
+  progressPhotos: 'photos',
   deloads: 'early deloads',
 }
 
 function summary(file: BackupFile) {
   const counts = backupCounts(file)
   return (Object.keys(TABLE_LABELS) as TableName[])
-    .filter((t) => t !== 'gameEvents' && t !== 'deloads')
+    .filter((t) => t !== 'deloads')
     .map((t) => `${counts[t]} ${TABLE_LABELS[t]}`)
     .join(' · ')
 }
@@ -123,7 +122,7 @@ export function BackupScreen() {
   return (
     <div className="flex flex-col gap-4">
       <ScreenHeader
-        eyebrow="Everything lives on this phone"
+        eyebrow="Cloud sync and backup files"
         title="Backup"
         aside={
           <Link to={`/journey${search}`} className="pb-1 text-sm font-semibold text-cyan">
@@ -132,17 +131,17 @@ export function BackupScreen() {
         }
       />
 
-      <DriveSection />
+      <CloudSection />
 
       <section className="flex flex-col gap-3 rounded-3xl border border-line bg-surface p-4">
         <div className="flex flex-col gap-1">
           <span className="font-semibold">Save a backup file</span>
           <span className="text-[13px] text-ink-soft">
-            One file with every log, check-in and photo. Save it to Google Drive or Files from the share sheet, ideally every Sunday after the
-            check-in.
+            One file with every log, check-in and photo: a copy you keep yourself, beside cloud sync. Save it to Files from the share sheet,
+            now and then after a Sunday check-in.
           </span>
           <span className={`text-xs ${lastDate ? 'text-muted' : 'text-amber'}`}>
-            {lastDate ? `Last backup ${shortDate(lastDate, true)}` : 'No backup yet. Clearing the browser or losing the phone loses everything.'}
+            {lastDate ? `Last backup ${shortDate(lastDate, true)}` : 'No backup file yet.'}
           </span>
         </div>
         <button type="button" disabled={busy} onClick={() => void share()} className="min-h-12 rounded-2xl bg-lime font-bold text-ground disabled:opacity-40">
@@ -156,7 +155,7 @@ export function BackupScreen() {
       <section className="flex flex-col gap-3 rounded-3xl border border-line bg-surface p-4">
         <div className="flex flex-col gap-1">
           <span className="font-semibold">Restore from a file</span>
-          <span className="text-[13px] text-ink-soft">For a new phone or a cleared browser. Restoring replaces everything on this phone.</span>
+          <span className="text-[13px] text-ink-soft">Restoring replaces everything on this phone, and in the cloud too when you're signed in.</span>
         </div>
         <label className="flex min-h-12 cursor-pointer items-center justify-center rounded-2xl border border-line-strong bg-surface-2 font-semibold">
           Choose backup file
