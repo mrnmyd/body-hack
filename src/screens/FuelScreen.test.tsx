@@ -14,11 +14,11 @@ function renderOn(date: string) {
   )
 }
 
-const meal = (date: string, slot: 1 | 2 | 3) => db.mealLogs.where({ date, slot }).first()
+const meal = (date: string, slot: 1 | 2 | 3) => db.meals.where({ date, slot }).first()
 
 afterEach(async () => {
   localStorage.clear()
-  await Promise.all([db.mealLogs.clear(), db.dailyLogs.clear()])
+  await Promise.all([db.meals.clear(), db.dailyLogs.clear()])
 })
 
 describe('FuelScreen', () => {
@@ -96,7 +96,7 @@ describe('diet-break week', () => {
     expect(await screen.findByText(/Diet-break week: about 2,400 kcal/)).toBeInTheDocument()
     expect(screen.getByText(/diet break · 2,400 kcal target/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Log Diet-break snack: Oats + milk + banana' }))
-    await waitFor(async () => expect((await db.mealLogs.where({ date: '2027-02-01', slot: 4 }).first())?.templateId).toBe('oats-milk-banana'))
+    await waitFor(async () => expect((await db.meals.where({ date: '2027-02-01', slot: 4 }).first())?.templateId).toBe('oats-milk-banana'))
     const main = screen.getByRole('region', { name: 'Main meal: Chicken + soya curry' })
     expect(within(main).getAllByText('300 g rice (cooked)').length).toBeGreaterThan(0)
   })

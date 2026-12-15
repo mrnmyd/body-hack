@@ -17,7 +17,7 @@ const quest = (name: RegExp) => screen.getByRole('button', { name })
 
 afterEach(async () => {
   localStorage.clear()
-  await Promise.all([db.dailyLogs.clear(), db.mealLogs.clear(), db.workoutLogs.clear()])
+  await Promise.all([db.dailyLogs.clear(), db.meals.clear(), db.workouts.clear()])
 })
 
 describe('TodayScreen', () => {
@@ -49,7 +49,7 @@ describe('TodayScreen', () => {
     await user.click(screen.getByRole('button', { name: /Water 3 L or more/ }))
     await user.click(screen.getByRole('button', { name: /Water 3 L or more/ }))
     await waitFor(async () => expect((await db.dailyLogs.get('2026-12-14'))?.waterL).toBe(0.5))
-    expect((await db.mealLogs.where({ date: '2026-12-14', slot: 1 }).first())?.templateId).toBe('oats-eggs')
+    expect((await db.meals.where({ date: '2026-12-14', slot: 1 }).first())?.templateId).toBe('oats-eggs')
     expect(await screen.findByRole('button', { name: /Meal 1 · Protein oats \+ eggs, done/ })).toBeInTheDocument()
   })
 
@@ -69,7 +69,7 @@ describe('TodayScreen', () => {
     const user = userEvent.setup()
     // Day 1 kept: session done and most quests done. Days 2–3 empty.
     await db.dailyLogs.put({ date: '2026-12-14', weightKg: 88, sleepHours: 7, creatine: true, waterL: 3, steps: 6000 })
-    await db.workoutLogs.add({
+    await db.workouts.add({
       date: '2026-12-14',
       sessionId: 'push-a',
       sets: [],

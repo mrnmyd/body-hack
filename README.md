@@ -2,7 +2,7 @@
 
 A personal, game-like fitness tracker for one goal: getting from ~21% to 10% body fat. It shows daily quests, workout logging with one-tap sets, a meal tracker built on the diet plan, and a dashboard that projects when the goal will be reached.
 
-It's an installable PWA with no backend. All data stays on the phone (IndexedDB), with file export and Google Drive sync for backup.
+It's an installable PWA. All data lives on the phone (IndexedDB) and works offline; once signed in, it syncs to Dexie Cloud. Backup files are the second safety net.
 
 ## Run it
 
@@ -18,34 +18,53 @@ Requires Node 22 or newer.
 
 ## Deploy
 
-Import the GitHub repository in Vercel. It detects Vite automatically: build command `npm run build`, output directory `dist`. `vercel.json` sends every route to the app.
+Import the GitHub repository in Vercel. It detects Vite automatically: build command `npm run build`, output directory `dist`. `vercel.json` sends every route to the app except `/api/`, where `api/dexie-token.ts` runs as a Vercel function (the sign-in check).
 
-## Google Drive sync
+## Cloud sync
 
-Drive sync is optional and needs a one-time Google Cloud setup. Without it, the Backup screen still saves and restores backup files.
+Sync is optional and needs a one-time setup. Without it, the app is local-only and the Backup screen still saves and restores backup files.
 
-1. In the [Google Cloud console](https://console.cloud.google.com/), create a project (for example "BodyHack").
-2. **APIs & Services → Library:** enable the **Google Drive API**.
-3. **Google Auth Platform** (the OAuth consent screen):
-   - App name: BodyHack. Audience: **External**, publishing status **Testing**.
-   - Add your own Google account as a **test user**.
-   - Data access: add the scope `https://www.googleapis.com/auth/drive.file`. It is non-sensitive: the app can only see files it creates.
-4. **Clients → Create client:** type **Web application**. Under **Authorized JavaScript origins**, add:
-   - `http://localhost:5173` (dev server) and `http://localhost:4173` (`npm run preview`)
-   - your Vercel URL once deployed, for example `https://bodyhack.vercel.app`
+Sign-in is a username and password known only to you. There is no sign-up: `api/dexie-token.ts` checks the password against a hash, and only then asks Dexie Cloud for a sync token for the one owner account. The Dexie Cloud client secret lives only in Vercel's environment variables, never in the app.
 
-   No redirect URIs are needed.
-5. Copy the client ID into `.env.local` (start from `.env.example`), then restart `npm run dev`:
+1. **Create the database** (in the project folder; it emails you a one-time code):
 
    ```sh
-   VITE_GOOGLE_CLIENT_ID=1234567890-abc.apps.googleusercontent.com
+   npx dexie-cloud create
    ```
 
-6. On Vercel, add the same variable under Project Settings → Environment Variables and redeploy.
+   This writes `dexie-cloud.json` (the database URL) and `dexie-cloud.key` (the client ID and secret). Both are gitignored; never commit or share the key.
 
-While the app is in Testing, Google shows an "unverified app" screen on first sign-in; continue past it. Google only allows `https` or `localhost` origins, so on the phone Drive sync works from the deployed Vercel site, not from the dev server's LAN address.
+2. **Allow the app's origins:**
 
-Sync keeps a `BodyHack` folder in your Drive: one data file plus one file per progress photo. Drive keeps earlier versions of the data file. Sign-in lasts about an hour; after a restart the next sync needs a tap.
+   ```sh
+   npx dexie-cloud whitelist https://body-hack.vercel.app
+   npx dexie-cloud whitelist http://localhost:5173
+   npx dexie-cloud whitelist http://localhost:4173
+   ```
+
+3. **Pick a password** (12+ characters; a few random words work well) and hash it. The password is typed hidden and only the hash is printed:
+
+   ```sh
+   npm run hash-password
+   ```
+
+4. **In Vercel → Settings → Environment Variables** (Production), add:
+
+   | Name | Value |
+   |---|---|
+   | `VITE_DEXIE_CLOUD_URL` | the database URL in `dexie-cloud.json` |
+   | `DEXIE_CLOUD_CLIENT_ID` | the client ID in `dexie-cloud.key` |
+   | `DEXIE_CLOUD_CLIENT_SECRET` | the client secret in `dexie-cloud.key` |
+   | `BODYHACK_USERNAME` | your username |
+   | `BODYHACK_PASSWORD_HASH` | the line `npm run hash-password` printed |
+
+   Then **redeploy**: the database URL is built into the app.
+
+5. **On the phone:** Journey → Sync and backup → sign in. Data already on the phone uploads the first time. The session lasts for months; sign in again only if the app asks.
+
+To change the password later, run `npm run hash-password` again, replace `BODYHACK_PASSWORD_HASH` and redeploy. The data stays: it belongs to a fixed owner id, not to the username.
+
+For local development, `.env.local` can hold `VITE_DEXIE_CLOUD_URL`, but `npm run dev` doesn't run `/api`, so sign-in only works on the deployed site. Without the variable, the dev app is local-only.
 
 ## Docs
 

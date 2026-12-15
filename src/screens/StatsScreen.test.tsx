@@ -17,7 +17,7 @@ function renderOn(date: string) {
 }
 
 afterEach(async () => {
-  await Promise.all([db.dailyLogs.clear(), db.mealLogs.clear(), db.workoutLogs.clear(), db.measurements.clear()])
+  await Promise.all([db.dailyLogs.clear(), db.meals.clear(), db.workouts.clear(), db.measurements.clear()])
 })
 
 describe('StatsScreen', () => {
@@ -34,7 +34,7 @@ describe('StatsScreen', () => {
     const today = '2027-01-11'
     const dates = planDays(addDays(today, -1))
     await db.dailyLogs.bulkPut(dates.map((date, i) => ({ date, weightKg: 88 - i * 0.1, steps: 8500 })))
-    await db.mealLogs.bulkAdd(
+    await db.meals.bulkAdd(
       dates.flatMap((date) =>
         ([1, 2, 3] as const).map((slot) => ({
           date,

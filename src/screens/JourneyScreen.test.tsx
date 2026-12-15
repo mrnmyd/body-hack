@@ -25,7 +25,7 @@ function renderAt(path: string) {
 
 afterEach(async () => {
   localStorage.clear()
-  await Promise.all([db.dailyLogs.clear(), db.mealLogs.clear(), db.workoutLogs.clear(), db.measurements.clear(), db.photos.clear()])
+  await Promise.all([db.dailyLogs.clear(), db.meals.clear(), db.workouts.clear(), db.measurements.clear(), db.progressPhotos.clear()])
 })
 
 describe('JourneyScreen', () => {
@@ -36,7 +36,7 @@ describe('JourneyScreen', () => {
     const details = screen.getByRole('region', { name: 'Stage 1 details' })
     expect(within(details).getByText(/under 0\.1% to clear it/)).toBeInTheDocument()
     expect(screen.getByText((_, el) => el?.textContent === '0 of 24')).toBeInTheDocument()
-    expect(screen.getByText(/Never backed up/)).toBeInTheDocument()
+    expect(screen.getByText(/Not synced, no backup/)).toBeInTheDocument()
     expect(screen.getByText(/Waist and neck · in 6 days · photos due/)).toBeInTheDocument()
   })
 
@@ -63,7 +63,7 @@ describe('Sunday check-in', () => {
     await user.click(screen.getByRole('button', { name: /Save check-in/ }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/journey'))
     // Optional measurements were not touched, so the pre-filled ones are not stored as new data.
-    expect(await db.measurements.get(SUN)).toEqual({ date: SUN, waistIn: 36.5, neckIn: 16 })
+    expect(await db.measurements.get(SUN)).toMatchObject({ date: SUN, waistIn: 36.5, neckIn: 16 })
     expect(await screen.findByText('Stage 2 / 12')).toBeInTheDocument()
     expect(screen.getByText(/Done 20 Dec · waist 36.5 in/)).toBeInTheDocument()
   })
@@ -73,8 +73,8 @@ describe('Sunday check-in', () => {
     renderAt(`/journey/check-in?date=${SUN}`)
     const input = await screen.findByLabelText('Add front photo')
     await user.upload(input, new File([new Uint8Array([9, 9, 9])], 'front.jpg', { type: 'image/jpeg' }))
-    await waitFor(async () => expect(await db.photos.count()).toBe(1))
-    expect((await db.photos.toArray())[0]).toMatchObject({ date: SUN, pose: 'front' })
+    await waitFor(async () => expect(await db.progressPhotos.count()).toBe(1))
+    expect((await db.progressPhotos.toArray())[0]).toMatchObject({ date: SUN, pose: 'front' })
     expect(await screen.findByLabelText('Replace front photo')).toBeInTheDocument()
   })
 })
@@ -107,7 +107,7 @@ describe('Backup', () => {
     await user.click(screen.getByRole('button', { name: 'Tap again: replace everything' }))
     expect(await screen.findByRole('status')).toHaveTextContent('Restored')
     expect(await db.dailyLogs.count()).toBe(0)
-    expect(await db.measurements.get(SUN)).toEqual({ date: SUN, waistIn: 36, neckIn: 16 })
+    expect(await db.measurements.get(SUN)).toMatchObject({ date: SUN, waistIn: 36, neckIn: 16 })
   })
 
   it('rejects a file that is not a backup', async () => {

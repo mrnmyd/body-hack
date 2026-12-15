@@ -11,7 +11,7 @@ export function useDay(date: ISODate) {
     const start = weekStart(date)
     const [daily, meals, week] = await Promise.all([
       db.dailyLogs.get(date),
-      db.mealLogs.where('date').equals(date).toArray(),
+      db.meals.where('date').equals(date).toArray(),
       db.dailyLogs.where('date').between(start, addDays(start, 6), true, true).toArray(),
     ])
     return { daily, meals, week }
@@ -28,25 +28,22 @@ export function useDay(date: ISODate) {
 
   const saveMeal = useCallback(
     (slot: MealSlot, templateId: string | undefined, items: MealItem[]) =>
-      db.transaction('rw', db.mealLogs, async () => {
-        const existing = await db.mealLogs.where({ date, slot }).first()
-        const meal: MealLog = { date, slot, templateId, items }
-        await db.mealLogs.put(existing ? { ...meal, id: existing.id } : meal)
-      }),
+      // Keyed by [date+slot], so put replaces the slot's meal.
+      db.meals.put({ date, slot, templateId, items } satisfies MealLog),
     [date],
   )
 
   /** Changes a logged meal's items against the stored value, so rapid taps never use stale numbers. */
   const updateMeal = useCallback(
     (slot: MealSlot, change: (items: MealItem[]) => MealItem[]) =>
-      db.transaction('rw', db.mealLogs, async () => {
-        const existing = await db.mealLogs.where({ date, slot }).first()
-        if (existing) await db.mealLogs.put({ ...existing, items: change(existing.items) })
+      db.transaction('rw', db.meals, async () => {
+        const existing = await db.meals.get([date, slot])
+        if (existing) await db.meals.put({ ...existing, items: change(existing.items) })
       }),
     [date],
   )
 
-  const removeMeal = useCallback((slot: MealSlot) => db.mealLogs.where({ date, slot }).delete(), [date])
+  const removeMeal = useCallback((slot: MealSlot) => db.meals.delete([date, slot]), [date])
 
   return {
     loading: data === undefined,

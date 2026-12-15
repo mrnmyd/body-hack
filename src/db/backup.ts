@@ -1,11 +1,12 @@
 import { db, type BodyHackDB, type ProgressPhoto } from './db.ts'
 
 /**
- * Backup is the only safety net: all data lives on this device. The file is plain JSON with
- * every table; photos travel as data URLs so one file restores everything.
+ * The backup file is the safety net beside cloud sync: plain JSON with every table; photos travel as
+ * data URLs so one file restores everything. Sync metadata (realmId, owner, $ts) is left out, so a
+ * file restores into any account.
  */
 
-export const TABLES = ['dailyLogs', 'workoutLogs', 'mealLogs', 'measurements', 'photos', 'gameEvents', 'deloads'] as const
+export const TABLES = ['dailyLogs', 'workouts', 'meals', 'measurements', 'progressPhotos', 'deloads'] as const
 export type TableName = (typeof TABLES)[number]
 
 type StoredPhoto = Omit<ProgressPhoto, 'blob'> & { image: string }
@@ -37,14 +38,19 @@ function dataUrlToBlob(url: string): Blob {
   return new Blob([bytes], { type: match[1] })
 }
 
-/** `photos: false` leaves photos out (Drive sync uploads them as separate files). */
-export async function exportBackup(database: BodyHackDB = db, now = new Date(), opts: { photos?: boolean } = {}): Promise<BackupFile> {
+const SYNC_FIELDS = ['realmId', 'owner', '$ts']
+
+function withoutSyncFields(row: object): object {
+  return Object.fromEntries(Object.entries(row).filter(([k]) => !SYNC_FIELDS.includes(k)))
+}
+
+export async function exportBackup(database: BodyHackDB = db, now = new Date()): Promise<BackupFile> {
   const tables = {} as Record<TableName, unknown[]>
   await database.transaction('r', TABLES.map((t) => database.table(t)), async () => {
-    for (const t of TABLES) tables[t] = t === 'photos' && opts.photos === false ? [] : await database.table(t).toArray()
+    for (const t of TABLES) tables[t] = (await database.table(t).toArray()).map(withoutSyncFields)
   })
-  tables.photos = await Promise.all(
-    (tables.photos as ProgressPhoto[]).map(async ({ blob, ...rest }): Promise<StoredPhoto> => ({ ...rest, image: await blobToDataUrl(blob) })),
+  tables.progressPhotos = await Promise.all(
+    (tables.progressPhotos as ProgressPhoto[]).map(async ({ blob, ...rest }): Promise<StoredPhoto> => ({ ...rest, image: await blobToDataUrl(blob) })),
   )
   return { app: 'bodyhack', schemaVersion: database.verno, exportedAt: now.toISOString(), tables }
 }
@@ -66,13 +72,28 @@ export function parseBackup(text: string, database: BodyHackDB = db): BackupFile
   if (typeof file.schemaVersion !== 'number' || file.schemaVersion > database.verno) {
     throw new BackupError('This backup comes from a newer version of the app. Update the app first.')
   }
+  const source = file.schemaVersion < 3 ? fromV2Tables(file.tables as Record<string, unknown>) : (file.tables as Record<string, unknown>)
   const tables = {} as Record<TableName, unknown[]>
   for (const t of TABLES) {
-    const rows = (file.tables as Record<string, unknown>)[t] ?? []
+    const rows = source[t] ?? []
     if (!Array.isArray(rows)) throw new BackupError(`The ${t} table in this file is damaged.`)
     tables[t] = rows
   }
   return { app: 'bodyhack', schemaVersion: file.schemaVersion, exportedAt: String(file.exportedAt ?? ''), tables }
+}
+
+/** Files from before cloud sync (schema v1–v2) used auto-increment ids and other table names. */
+function fromV2Tables(old: Record<string, unknown>): Record<string, unknown> {
+  const withoutIds = (rows: unknown) =>
+    Array.isArray(rows) ? rows.map((r) => Object.fromEntries(Object.entries(r as object).filter(([k]) => k !== 'id'))) : rows
+  return {
+    dailyLogs: old.dailyLogs,
+    workouts: withoutIds(old.workoutLogs),
+    meals: withoutIds(old.mealLogs),
+    measurements: old.measurements,
+    progressPhotos: withoutIds(old.photos),
+    deloads: old.deloads,
+  }
 }
 
 export function backupCounts(file: BackupFile): Record<TableName, number> {
@@ -81,11 +102,11 @@ export function backupCounts(file: BackupFile): Record<TableName, number> {
 
 /** Replaces everything on this device with the backup, all or nothing. */
 export async function restoreBackup(file: BackupFile, database: BodyHackDB = db): Promise<void> {
-  const photos = (file.tables.photos as StoredPhoto[]).map(({ image, ...rest }) => ({ ...rest, blob: dataUrlToBlob(image) }))
+  const photos = (file.tables.progressPhotos as StoredPhoto[]).map(({ image, ...rest }) => ({ ...rest, blob: dataUrlToBlob(image) }))
   await database.transaction('rw', TABLES.map((t) => database.table(t)), async () => {
     for (const t of TABLES) {
       await database.table(t).clear()
-      await database.table(t).bulkPut(t === 'photos' ? photos : file.tables[t])
+      await database.table(t).bulkPut(t === 'progressPhotos' ? photos : file.tables[t])
     }
   })
 }

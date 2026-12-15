@@ -12,17 +12,17 @@ import { db, type WorkoutLog } from './db.ts'
 export function useWorkout(date: ISODate, sessionId: PlanSession['id']) {
   const data = useLiveQuery(async () => {
     const [log, history] = await Promise.all([
-      db.workoutLogs.where('date').equals(date).first(),
-      db.workoutLogs.where('date').below(date).toArray(),
+      db.workouts.where('date').equals(date).first(),
+      db.workouts.where('date').below(date).toArray(),
     ])
     return { log, history }
   }, [date])
 
   const update = useCallback(
     (change: (log: WorkoutLog) => WorkoutLog) =>
-      db.transaction('rw', db.workoutLogs, async () => {
-        const existing = await db.workoutLogs.where('date').equals(date).first()
-        await db.workoutLogs.put(change(existing ?? emptyWorkoutLog(date, sessionId)))
+      db.transaction('rw', db.workouts, async () => {
+        const existing = await db.workouts.where('date').equals(date).first()
+        await db.workouts.put(change(existing ?? emptyWorkoutLog(date, sessionId)))
       }),
     [date, sessionId],
   )

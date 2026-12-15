@@ -1,12 +1,16 @@
-import { Dexie, type EntityTable } from 'dexie'
+import { Dexie, type EntityTable, type Table } from 'dexie'
+import dexieCloud from 'dexie-cloud-addon'
+import { answerCloudDialogs, CLOUD_URL, cloudOptions } from './cloud.ts'
 import type { Macros } from '../data/foods.ts'
 import type { MealSlot } from '../data/meals.ts'
 import type { ISODate } from '../lib/dates.ts'
 import type { SessionId } from '../lib/schedule.ts'
 
 /**
- * All data lives on the device (no backend). Keep every table exportable as JSON:
- * backup/restore and Google Drive sync rely on it.
+ * All data lives on the device and syncs to Dexie Cloud once signed in (src/db/cloud.ts).
+ * Keep every table exportable as JSON: the backup file relies on it.
+ * Synced tables need string (or compound) primary keys, never auto-increment: each record is keyed
+ * by what it is (a date, a date and slot), so the same day logged on two devices merges.
  * Schema strings list only indexed fields; other fields are stored but not indexed.
  */
 
@@ -36,8 +40,8 @@ export type LoggedSet = {
   asPlanned: boolean
 }
 
+/** One per date. */
 export type WorkoutLog = {
-  id?: number
   date: ISODate
   sessionId: SessionId
   sets: LoggedSet[]
@@ -59,7 +63,6 @@ export type MealItem = { foodId: string; qty: number } & Macros
 
 /** One per date and slot. */
 export type MealLog = {
-  id?: number
   date: ISODate
   slot: MealSlot
   templateId?: string
@@ -76,8 +79,8 @@ export type Measurement = {
   biaBodyFatPct?: number
 }
 
+/** One per date and pose. */
 export type ProgressPhoto = {
-  id?: number
   date: ISODate
   pose: 'front' | 'side' | 'back'
   blob: Blob
@@ -88,24 +91,16 @@ export type EarlyDeload = {
   from: ISODate
 }
 
-export type GameEvent = {
-  id?: number
-  date: ISODate
-  kind: string
-  xp: number
-}
-
 export class BodyHackDB extends Dexie {
   dailyLogs!: EntityTable<DailyLog, 'date'>
-  workoutLogs!: EntityTable<WorkoutLog, 'id'>
-  mealLogs!: EntityTable<MealLog, 'id'>
+  workouts!: EntityTable<WorkoutLog, 'date'>
+  meals!: Table<MealLog, [ISODate, MealLog['slot']]>
   measurements!: EntityTable<Measurement, 'date'>
-  photos!: EntityTable<ProgressPhoto, 'id'>
-  gameEvents!: EntityTable<GameEvent, 'id'>
+  progressPhotos!: Table<ProgressPhoto, [ISODate, ProgressPhoto['pose']]>
   deloads!: EntityTable<EarlyDeload, 'from'>
 
   constructor(name = 'bodyhack') {
-    super(name)
+    super(name, { addons: [dexieCloud] })
     this.version(1).stores({
       dailyLogs: 'date',
       workoutLogs: '++id, date, sessionId',
@@ -116,7 +111,24 @@ export class BodyHackDB extends Dexie {
     })
     // v2 (deload weeks): early deloads started from Train.
     this.version(2).stores({ deloads: 'from' })
+    // v3 (cloud sync): Dexie Cloud can't sync auto-increment keys, so these tables move to natural keys.
+    this.version(3)
+      .stores({ workouts: 'date, sessionId', meals: '[date+slot], date', progressPhotos: '[date+pose], date' })
+      .upgrade(async (tx) => {
+        const strip = <T extends { id?: unknown }>({ id: _id, ...rest }: T) => rest
+        await tx.table('workouts').bulkPut((await tx.table('workoutLogs').toArray()).map(strip))
+        await tx.table('meals').bulkPut((await tx.table('mealLogs').toArray()).map(strip))
+        await tx.table('progressPhotos').bulkPut((await tx.table('photos').toArray()).map(strip))
+      })
+    // v4: drop the old tables, and gameEvents, which was never used.
+    this.version(4).stores({ workoutLogs: null, mealLogs: null, photos: null, gameEvents: null })
   }
 }
 
 export const db = new BodyHackDB()
+
+// Without a database URL (local dev, tests) the app is local-only: the addon stays idle.
+if (CLOUD_URL) {
+  db.cloud.configure(cloudOptions(CLOUD_URL))
+  answerCloudDialogs(db)
+}
